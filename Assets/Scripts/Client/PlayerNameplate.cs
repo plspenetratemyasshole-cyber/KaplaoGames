@@ -1,3 +1,4 @@
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.Network;
 using KaplaoGames.Server;
 using KaplaoGames.Shared;
@@ -51,8 +52,17 @@ namespace KaplaoGames.Client
             KaplaoNicknamePresetCatalog.Changed += OnNicknameCatalogChanged;
         }
 
+        static bool IsHeadlessDedicatedServerOnly() =>
+            !NetworkClient.active && DedicatedServerRuntime.IsDedicatedServerActive;
+
         void Start()
         {
+            if (IsHeadlessDedicatedServerOnly())
+            {
+                enabled = false;
+                return;
+            }
+
             EnsureNameplate();
             KaplaoNicknamePresetCatalog.RequestRefresh();
             Refresh();
@@ -111,6 +121,9 @@ namespace KaplaoGames.Client
 
         void Refresh()
         {
+            if (IsHeadlessDedicatedServerOnly())
+                return;
+
             if (label == null || networkPlayer == null)
                 return;
 

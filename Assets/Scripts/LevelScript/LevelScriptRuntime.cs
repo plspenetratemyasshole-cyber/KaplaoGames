@@ -2173,6 +2173,9 @@ namespace KaplaoGames.LevelScript
 
     void ExecuteCameraAction(CameraNode node, LevelScriptExecutionContext context)
     {
+      if (!Mirror.NetworkClient.active && KaplaoGames.DedicatedServer.DedicatedServerRuntime.IsDedicatedServerActive)
+        return;
+
       Camera cam = Camera.main ?? FindFirstObjectByType<Camera>();
       if (cam == null) return;
 
@@ -2365,6 +2368,9 @@ namespace KaplaoGames.LevelScript
 
     void ExecuteUIAction(UINode node, LevelScriptExecutionContext context)
     {
+      if (!Mirror.NetworkClient.active && KaplaoGames.DedicatedServer.DedicatedServerRuntime.IsDedicatedServerActive)
+        return;
+
       switch (node.Kind)
       {
         case UIActionKind.ShowBanner:

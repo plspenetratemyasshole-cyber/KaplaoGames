@@ -640,6 +640,111 @@ export class SoundEngine {
       });
     } catch (e) {}
   }
+
+  // Нарастающий щелчок рулетки / монетки при ничьей в голосовании
+  playRouletteTick(stepIdx, totalSteps) {
+    if (this.muted || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const denom = Math.max(1, (Number(totalSteps) || 1) - 1);
+      const ratio = Math.min(1, Math.max(0, (Number(stepIdx) || 0) / denom));
+      const freq = 380 + ratio * 480; // 380 Hz -> 860 Hz
+
+      const osc = this.ctx.createOscillator();
+      const harmonic = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.08, now + 0.045);
+
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(freq * 1.5, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.075, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+      osc.connect(gain);
+      harmonic.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      harmonic.start(now);
+      osc.stop(now + 0.05);
+      harmonic.stop(now + 0.05);
+    } catch (e) {}
+  }
+
+  // Мягкий кристаллический тик бегущего счётчика ELO
+  playEloTick(isGain = true) {
+    if (this.muted || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isGain ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(isGain ? 780 : 320, now);
+      osc.frequency.exponentialRampToValueAtTime(isGain ? 960 : 240, now + 0.035);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.045, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    } catch (e) {}
+  }
+
+  // Звонкий кристаллический арпеджио-крит при идеальном центре Золотой зоны (Патч 9.0)
+  playCritChime() {
+    if (this.muted || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const notes = [1046.5, 1318.5, 1568.0, 2093.0];
+      notes.forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+        const t0 = now + i * 0.045;
+        osc.frequency.setValueAtTime(f, t0);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.008, t0 + 0.28);
+
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.095, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.30);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.32);
+      });
+    } catch (e) {}
+  }
+
+  // Короткий нисходящий тон при сбросе серии золотых глотков (Патч 9.0)
+  playStreakBreak() {
+    if (this.muted || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
 }
 
 export const sound = new SoundEngine();

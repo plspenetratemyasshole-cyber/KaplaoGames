@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using KaplaoGames.Client;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.LevelScript;
 using KaplaoGames.Network;
 using KaplaoGames.Shared;
@@ -245,8 +246,11 @@ namespace KaplaoGames.Server
         {
             cursorClient = GetComponent<KaplaoCursorClient>();
             ResolveCursorSprites();
-            EnsureCursorVisual();
-            EnsureShootAudio();
+            if (NetworkClient.active || !DedicatedServerRuntime.IsDedicatedServerActive)
+            {
+                EnsureCursorVisual();
+                EnsureShootAudio();
+            }
             SelectedTiles.Callback += OnSelectedTilesChanged;
             enabled = false;
         }
@@ -4007,6 +4011,9 @@ namespace KaplaoGames.Server
 
         void EnsureCursorVisual()
         {
+            if (!NetworkClient.active && DedicatedServerRuntime.IsDedicatedServerActive)
+                return;
+
             EnsureGrabCursorVisual();
             EnsureTilePreviewVisual();
         }

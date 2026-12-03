@@ -1,4 +1,5 @@
 using System.Collections;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.LevelScript;
 using KaplaoGames.Network;
 using KaplaoGames.Shared;
@@ -71,10 +72,13 @@ namespace KaplaoGames.Server
                 LevelSessionServer.Instance?.ServerSetLevelScript(entryScript);
                 LevelSessionServer.Instance?.ServerBroadcastScriptProject();
                 KaplaoCursorServer.ServerResetAllKaplaoPlaceColors();
+                ApplyDedicatedServerWorldDefaults();
                 Debug.Log($"[WorldLoadBootstrap] Created new world '{WorldSession.ActiveWorldName}'.");
                 if (!WorldSession.IsBrowsePlaySession && WorldSession.HasActiveWorld)
                     WorldSaveService.RecordWorldVisited(WorldSession.ActiveWorldName);
                 TryLogSinglePlayerWorldEnter();
+                if (ShouldAutoStartWorldScript())
+                    yield return TryAutoStartBrowsePlayScript();
                 yield break;
             }
 
@@ -100,13 +104,48 @@ namespace KaplaoGames.Server
             LevelSessionServer.Instance?.ServerNotifyLevelScriptLoaded();
             LevelSessionServer.Instance?.ServerBroadcastScriptProject();
             KaplaoCursorServer.ServerResetAllKaplaoPlaceColors();
+            ApplyDedicatedServerWorldDefaults();
             Debug.Log($"[WorldLoadBootstrap] Loaded world '{WorldSession.ActiveWorldName}'. tiles={(data.tiles != null ? data.tiles.Length : 0)} customTextures={customTextures}.");
             if (!WorldSession.IsBrowsePlaySession && WorldSession.HasActiveWorld)
                 WorldSaveService.RecordWorldVisited(WorldSession.ActiveWorldName);
             TryLogSinglePlayerWorldEnter();
 
-            if (WorldSession.IsBrowsePlaySession)
+            if (ShouldAutoStartWorldScript())
                 yield return TryAutoStartBrowsePlayScript();
+        }
+
+        static void ApplyDedicatedServerWorldDefaults()
+        {
+            KaplaoNetworkManager manager = KaplaoNetworkManager.Instance;
+            if (manager == null || !manager.IsDedicatedServerMode)
+                return;
+
+            DedicatedServerConfig config = DedicatedServerRuntime.Instance != null
+                ? DedicatedServerRuntime.Instance.ActiveConfig
+                : null;
+            if (config == null || LevelSessionServer.Instance == null)
+                return;
+
+            LevelSessionServer.Instance.ServerSetModerateChatEnabled(config.moderateChatDefault);
+            LevelSessionServer.Instance.ServerSetRunnersCanInteract(config.runnersCanInteractDefault);
+            LevelSessionServer.Instance.isBrowsePlaySession = WorldSession.IsBrowsePlaySession || config.hubOnlyMode;
+        }
+
+        static bool ShouldAutoStartWorldScript()
+        {
+            if (WorldSession.IsBrowsePlaySession)
+                return true;
+
+            KaplaoNetworkManager manager = KaplaoNetworkManager.Instance;
+            if (manager != null &&
+                manager.IsDedicatedServerMode &&
+                DedicatedServerRuntime.Instance != null &&
+                DedicatedServerRuntime.Instance.ActiveConfig != null)
+            {
+                return DedicatedServerRuntime.Instance.ActiveConfig.autoStartWorldScript;
+            }
+
+            return false;
         }
 
         IEnumerator TryAutoStartBrowsePlayScript()

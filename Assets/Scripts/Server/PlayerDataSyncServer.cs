@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.Network;
 using KaplaoGames.Shared;
 using Mirror;
@@ -170,8 +171,14 @@ namespace KaplaoGames.Server
             else if (debugLogging)
                 Debug.Log($"  → Skipping: preset is null/empty/own or already 'none'");
 
+            bool localDedicatedAdmin = KaplaoNetworkManager.Instance != null &&
+                                       KaplaoNetworkManager.Instance.IsDedicatedServerMode &&
+                                       DedicatedServerRuntime.Instance != null &&
+                                       DedicatedServerRuntime.Instance.ActiveConfig != null &&
+                                       DedicatedServerRuntime.Instance.ActiveConfig.IsAdminNickname(player.displayName);
+
             // Update admin status
-            bool newIsAdmin = newData.IsAdmin || newData.Permission == "admin" || newData.Permission == "game_host";
+            bool newIsAdmin = newData.IsAdmin || newData.Permission == "admin" || newData.Permission == "game_host" || localDedicatedAdmin;
             if (player.isAdmin != newIsAdmin)
             {
                 if (debugLogging)
@@ -185,6 +192,8 @@ namespace KaplaoGames.Server
             string newPermission = string.IsNullOrWhiteSpace(newData.Permission)
                 ? "none"
                 : newData.Permission.Trim().ToLowerInvariant();
+            if (localDedicatedAdmin && newPermission == "none")
+                newPermission = "admin";
             if (player.playerPermission != newPermission)
             {
                 if (debugLogging)

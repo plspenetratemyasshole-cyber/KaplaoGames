@@ -1,5 +1,6 @@
 using System;
 using KaplaoGames.Client;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.Server;
 using KaplaoGames.Shared;
 using Mirror;
@@ -136,8 +137,20 @@ namespace KaplaoGames.Network
             if (WorldSession.IsBrowsePlaySession)
                 return false;
 
+            if (LevelSessionServer.Instance != null && LevelSessionServer.Instance.isBrowsePlaySession)
+                return false;
+
             if (conn == null || player == null)
                 return false;
+
+            if (KaplaoNetworkManager.Instance != null && KaplaoNetworkManager.Instance.IsDedicatedServerMode)
+            {
+                DedicatedServerConfig cfg = DedicatedServerRuntime.Instance != null
+                    ? DedicatedServerRuntime.Instance.ActiveConfig
+                    : null;
+                if (cfg != null && (cfg.hubOnlyMode || !cfg.allowKaplaoForAdmins))
+                    return false;
+            }
 
             if (conn == NetworkServer.localConnection)
                 return true;
@@ -238,7 +251,8 @@ namespace KaplaoGames.Network
         [Command]
         public void CmdRequestSetPlayerKaplao(uint targetNetId)
         {
-            if (WorldSession.IsBrowsePlaySession)
+            if (WorldSession.IsBrowsePlaySession ||
+                (LevelSessionServer.Instance != null && LevelSessionServer.Instance.isBrowsePlaySession))
                 return;
 
             if (!isAdmin)
@@ -247,6 +261,15 @@ namespace KaplaoGames.Network
             KaplaoNetworkManager manager = KaplaoNetworkManager.Instance;
             if (manager == null)
                 return;
+
+            if (manager.IsDedicatedServerMode)
+            {
+                DedicatedServerConfig cfg = DedicatedServerRuntime.Instance != null
+                    ? DedicatedServerRuntime.Instance.ActiveConfig
+                    : null;
+                if (cfg != null && (cfg.hubOnlyMode || !cfg.allowKaplaoForAdmins))
+                    return;
+            }
 
             if (!NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity identity) ||
                 identity == null ||

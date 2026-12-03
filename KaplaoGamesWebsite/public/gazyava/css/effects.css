@@ -46,6 +46,8 @@
   opacity: 0;
   transition: opacity 0.28s ease;
   z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
 }
 
 /* Пустынная виньетка и трещины при Сушняке > 75% */
@@ -85,31 +87,12 @@
       rgba(255, 243, 176, 0.22) 275deg, transparent 310deg,
       rgba(255, 224, 102, 0.18) 360deg),
     radial-gradient(circle at 50% 50%, rgba(255, 241, 168, 0.42) 0%, rgba(255, 190, 30, 0.14) 50%, transparent 75%);
+}
+#fxAscension.active .ascension-rays {
   animation: divineRotate 20s linear infinite;
 }
 
-/* Тёплый VHS-фильтр с линиями развёртки от Дюшеса из ларька */
-#fxVhs {
-  z-index: 1;
-  background:
-    repeating-linear-gradient(0deg, rgba(255, 244, 196, 0.06) 0px, rgba(255, 244, 196, 0.06) 1px, transparent 2px, transparent 4px),
-    radial-gradient(circle at 50% 50%, rgba(250, 204, 21, 0.12) 0%, rgba(180, 83, 9, 0.32) 100%);
-  mix-blend-mode: screen;
-}
-#fxVhs.active {
-  opacity: 1;
-}
-.vhs-stamp {
-  position: absolute;
-  top: max(12px, var(--safe-top));
-  left: 14px;
-  font-family: "SF Mono", ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #fef08a;
-  text-shadow: 2px 0 #ef4444, -2px 0 #38bdf8;
-  letter-spacing: 1px;
-}
+
 
 /* Пульсирующая алая виньетка сердцебиения от Энергоса (Изолированная анимация) */
 #fxHeartbeat {
@@ -123,7 +106,8 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 50%, transparent 42%, rgba(255, 23, 68, 0.42) 86%, rgba(190, 18, 60, 0.8) 100%);
-  box-shadow: inset 0 0 70px rgba(255, 30, 86, 0.65);
+}
+#fxHeartbeat.active .heartbeat-inner {
   animation: heartPulse 0.55s ease-in-out infinite;
 }
 
@@ -146,6 +130,18 @@
 }
 #fxDawn.active {
   opacity: 1;
+}
+
+/* Сахарный краш (100% сахара): пурпурно-розовая липкая виньетка */
+#fxSugarCrash {
+  z-index: 1;
+  background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(236, 72, 153, 0.28) 80%, rgba(190, 24, 93, 0.62) 100%);
+  box-shadow: inset 0 0 65px rgba(244, 114, 182, 0.48);
+  transition: opacity 0.35s ease;
+}
+#fxSugarCrash.active {
+  opacity: 1;
+  animation: sugarCrashPulse 1.3s ease-in-out infinite;
 }
 
 /* Оглушение от 100% Пробития в нос */
@@ -361,11 +357,11 @@
   100% { transform: rotate(360deg) scale(1); }
 }
 @keyframes heartPulse {
-  0% { opacity: 0.35; transform: scale(1); }
-  22% { opacity: 1; transform: scale(1.02); }
-  40% { opacity: 0.42; transform: scale(0.99); }
-  60% { opacity: 0.92; transform: scale(1.015); }
-  100% { opacity: 0.32; transform: scale(1); }
+  0% { opacity: 0.32; }
+  22% { opacity: 1; }
+  40% { opacity: 0.42; }
+  60% { opacity: 0.92; }
+  100% { opacity: 0.30; }
 }
 @keyframes stunShake {
   0% { transform: translate(0, 0); }
@@ -392,4 +388,8 @@
   26% { transform: translateY(-2px) scale(1); }
   78% { opacity: 1; transform: translateY(-6px) scale(1); }
   100% { opacity: 0; transform: translateY(-16px) scale(0.96); }
+}
+@keyframes sugarCrashPulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
 }

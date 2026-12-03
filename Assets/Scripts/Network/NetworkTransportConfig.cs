@@ -1,3 +1,4 @@
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.Shared;
 using kcp2k;
 using Mirror;
@@ -20,6 +21,13 @@ namespace KaplaoGames.Network
         void Awake()
         {
             Instance = this;
+            if (DedicatedServerRuntime.IsDedicatedServerActive)
+            {
+                DedicatedServerConfig cfg = DedicatedServerRuntime.Instance.ActiveConfig;
+                ApplyDirect(cfg.port, cfg.UseTcpTransport);
+                return;
+            }
+
             PlayerSession.Load();
             ApplyFromSession();
         }
@@ -37,6 +45,32 @@ namespace KaplaoGames.Network
                 Instance.ApplyFromSession();
             else
                 KaplaoNetworkManager.Instance?.ApplySessionPort();
+        }
+
+        public void ApplyDirect(ushort port, bool useTcp)
+        {
+            KaplaoNetworkManager networkManager = GetComponent<KaplaoNetworkManager>();
+            if (networkManager == null)
+                networkManager = KaplaoNetworkManager.Instance;
+
+            if (networkManager == null)
+                return;
+
+            if (NetworkServer.active || NetworkClient.active)
+            {
+                Debug.LogWarning(
+                    "[NetworkTransportConfig] Cannot switch transport while active.");
+                return;
+            }
+
+            ushort effectivePort = port == 0 ? PlayerSession.DefaultPort : port;
+
+            if (useTcp)
+                ApplyTelepathy(networkManager, effectivePort);
+            else
+                ApplyKcp(networkManager, effectivePort);
+
+            networkManager.ApplySessionPort();
         }
 
         public void ApplyFromSession()
@@ -59,16 +93,16 @@ namespace KaplaoGames.Network
                 PlayerSession.SetPort(PlayerSession.DefaultPort);
 
             if (PlayerSession.UseTcpTransport)
-                ApplyTelepathy(networkManager);
+                ApplyTelepathy(networkManager, PlayerSession.Port);
             else
-                ApplyKcp(networkManager);
+                ApplyKcp(networkManager, PlayerSession.Port);
 
             networkManager.ApplySessionPort();
             Debug.Log(
                 $"[NetworkTransportConfig] Transport={(PlayerSession.UseTcpTransport ? "Telepathy/TCP" : "KCP/UDP")} port={PlayerSession.Port}");
         }
 
-        static void ApplyTelepathy(KaplaoNetworkManager networkManager)
+        static void ApplyTelepathy(KaplaoNetworkManager networkManager, ushort port)
         {
             KcpTransport kcp = networkManager.GetComponent<KcpTransport>();
             if (kcp != null)
@@ -79,7 +113,7 @@ namespace KaplaoGames.Network
                 telepathy = networkManager.gameObject.AddComponent<TelepathyTransport>();
 
             telepathy.enabled = true;
-            telepathy.Port = PlayerSession.Port;
+            telepathy.Port = port;
             networkManager.transport = telepathy;
             Transport.active = telepathy;
 
@@ -90,7 +124,7 @@ namespace KaplaoGames.Network
                 discovery.transport = telepathy;
         }
 
-        static void ApplyKcp(KaplaoNetworkManager networkManager)
+        static void ApplyKcp(KaplaoNetworkManager networkManager, ushort port)
         {
             TelepathyTransport telepathy = networkManager.GetComponent<TelepathyTransport>();
             if (telepathy != null)
@@ -101,7 +135,7 @@ namespace KaplaoGames.Network
                 kcp = networkManager.gameObject.AddComponent<KcpTransport>();
 
             kcp.enabled = true;
-            kcp.Port = PlayerSession.Port;
+            kcp.Port = port;
             networkManager.transport = kcp;
             Transport.active = kcp;
 

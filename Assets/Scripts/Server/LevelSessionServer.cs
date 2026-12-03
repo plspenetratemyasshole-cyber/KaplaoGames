@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using KaplaoGames.Client;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.Network;
 using KaplaoGames.LevelScript;
 using KaplaoGames.Shared;
@@ -1246,6 +1247,8 @@ namespace KaplaoGames.Server
             bool isSosaliTrigger)
         {
             RpcReceiveChatMessage(senderPlayer.displayName, message);
+            if (DedicatedServerRuntime.IsDedicatedServerActive)
+                DedicatedServerLogBuffer.LogChat(senderPlayer.displayName, message);
 
             if (isSosaliTrigger && (isHostSender || isModeratorSender))
                 ServerBroadcastSosaliAutoReplies(senderPlayer);
@@ -1366,6 +1369,8 @@ namespace KaplaoGames.Server
             {
                 case ModerationDecision.Accept:
                     RpcReceiveChatMessage(pending.senderDisplayName, pending.message);
+                    if (DedicatedServerRuntime.IsDedicatedServerActive)
+                        DedicatedServerLogBuffer.LogChat(pending.senderDisplayName, pending.message);
                     TargetReceiveSenderModerationResult(pending.senderConn, accepted: true, requestId);
                     break;
 
@@ -1386,10 +1391,24 @@ namespace KaplaoGames.Server
             }
         }
 
+        [Server]
+        public void ServerBroadcastSystemMessage(string message)
+        {
+            if (!NetworkServer.active || string.IsNullOrWhiteSpace(message))
+                return;
+
+            string trimmed = message.Trim();
+            if (trimmed.Length > 240)
+                trimmed = trimmed.Substring(0, 240);
+
+            RpcReceiveChatMessage("[SERVER]", trimmed);
+            DedicatedServerLogBuffer.LogChat("[SERVER]", trimmed);
+        }
+
         [Command(requiresAuthority = false)]
         public void CmdSetRunnersCanInteract(bool canInteract, NetworkConnectionToClient sender = null)
         {
-            if (sender != NetworkServer.localConnection)
+            if (!IsHostOrAdminSender(sender))
                 return;
 
             ServerSetRunnersCanInteract(canInteract);
@@ -1398,7 +1417,7 @@ namespace KaplaoGames.Server
         [Command(requiresAuthority = false)]
         public void CmdSetWorldSpawn(float x, float y, NetworkConnectionToClient sender = null)
         {
-            if (sender != NetworkServer.localConnection)
+            if (!IsHostOrAdminSender(sender))
                 return;
 
             ServerSetWorldSpawn(x, y);
@@ -1498,7 +1517,10 @@ namespace KaplaoGames.Server
         public override void OnStartServer()
         {
             base.OnStartServer();
-            isBrowsePlaySession = WorldSession.IsBrowsePlaySession;
+            bool dedicatedHubOnly = DedicatedServerRuntime.Instance != null &&
+                                    DedicatedServerRuntime.Instance.ActiveConfig != null &&
+                                    DedicatedServerRuntime.Instance.ActiveConfig.hubOnlyMode;
+            isBrowsePlaySession = WorldSession.IsBrowsePlaySession || dedicatedHubOnly;
         }
 
         public override void OnStartClient()

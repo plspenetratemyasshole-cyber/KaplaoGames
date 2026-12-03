@@ -301,6 +301,9 @@ namespace KaplaoGames.Server
 
         void OnTextureIdChanged(string _, string __)
         {
+            if (!isClient)
+                return;
+
             Sprite sprite = ResolveParticleSprite();
             for (int i = 0; i < particles.Count; i++)
             {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using KaplaoGames.Client;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.LevelScript;
 using KaplaoGames.Network;
 using KaplaoGames.Shared;
@@ -1176,8 +1177,14 @@ namespace KaplaoGames.Server
                 groupLabel.text = groups;
         }
 
+        static bool IsHeadlessDedicatedServerOnly() =>
+            !NetworkClient.active && DedicatedServerRuntime.IsDedicatedServerActive;
+
         void EnsureVisuals()
         {
+            if (IsHeadlessDedicatedServerOnly())
+                return;
+
             if (groupLabel == null)
             {
                 Transform existingRoot = transform.Find("GroupLabel");
@@ -1233,7 +1240,9 @@ namespace KaplaoGames.Server
                     hitboxOutline.numCapVertices = 2;
                     hitboxOutline.textureMode = LineTextureMode.Stretch;
                     hitboxOutline.alignment = LineAlignment.View;
-                    hitboxOutline.material = new Material(Shader.Find("Sprites/Default"));
+                    Shader outlineShader = Shader.Find("Sprites/Default");
+                    if (outlineShader != null)
+                        hitboxOutline.material = new Material(outlineShader);
                     hitboxOutline.enabled = false;
                 }
             }

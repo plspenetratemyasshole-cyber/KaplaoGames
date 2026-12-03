@@ -54,7 +54,11 @@ namespace KaplaoGames.Client
       bool allowUnverifiedAdminSkin = false)
     {
       RunnerCharacterLibrary library = RunnerCharacterLibrary.LoadDefault();
-      if (library == null || library.CharacterCount == 0)
+      int maxCount = library != null && library.CharacterCount > 0
+        ? library.CharacterCount
+        : RunnerSkinCatalog.TotalSkinCount;
+
+      if (maxCount <= 0)
       {
         characterIndex = 0;
         return;
@@ -65,7 +69,7 @@ namespace KaplaoGames.Client
         ownedSkinIds,
         ownershipVerified,
         allowUnverifiedAdminSkin);
-      characterIndex = Mathf.Clamp(characterIndex, 0, library.CharacterCount - 1);
+      characterIndex = Mathf.Clamp(characterIndex, 0, maxCount - 1);
     }
 
     public override void OnStartClient()

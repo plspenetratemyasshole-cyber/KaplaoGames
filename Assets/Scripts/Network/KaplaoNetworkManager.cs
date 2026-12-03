@@ -1,5 +1,6 @@
 using System.Collections;
 using KaplaoGames.Client;
+using KaplaoGames.DedicatedServer;
 using KaplaoGames.LevelScript;
 using KaplaoGames.Server;
 using KaplaoGames.Shared;
@@ -48,8 +49,12 @@ namespace KaplaoGames.Network
         int kaplaoCount;
         bool lanAdvertised;
         bool isSinglePlayerHostSession;
+        bool isDedicatedServerMode;
+        ushort? dedicatedServerPortOverride;
 
         public bool IsSinglePlayerHostSession => isSinglePlayerHostSession;
+
+        public bool IsDedicatedServerMode => isDedicatedServerMode && NetworkServer.active && !NetworkClient.active;
 
         public bool IsLanAdvertised => lanAdvertised;
 
@@ -118,7 +123,9 @@ namespace KaplaoGames.Network
 
         public void ApplySessionPort()
         {
-            ushort port = PlayerSession.Port == 0 ? PlayerSession.DefaultPort : PlayerSession.Port;
+            ushort port = isDedicatedServerMode && dedicatedServerPortOverride.HasValue
+                ? dedicatedServerPortOverride.Value
+                : (PlayerSession.Port == 0 ? PlayerSession.DefaultPort : PlayerSession.Port);
 
             if (transport is PortTransport assignedTransport)
                 assignedTransport.Port = port;
@@ -144,6 +151,40 @@ namespace KaplaoGames.Network
                 return assigned.Port;
 
             return PlayerSession.Port;
+        }
+
+        public void StartDedicatedServer(ushort port, bool useTcp, int maxPlayers)
+        {
+            ushort effectivePort = port == 0 ? PlayerSession.DefaultPort : port;
+            maxConnections = Mathf.Clamp(maxPlayers, 1, 100);
+            dedicatedServerPortOverride = effectivePort;
+            isSinglePlayerHostSession = false;
+            isDedicatedServerMode = true;
+            lanAdvertised = false;
+            networkDiscovery?.StopDiscovery();
+
+            NetworkTransportConfig transportConfig = GetComponent<NetworkTransportConfig>();
+            if (transportConfig == null)
+                transportConfig = gameObject.AddComponent<NetworkTransportConfig>();
+
+            transportConfig.ApplyDirect(effectivePort, useTcp);
+            ApplySessionPort();
+
+            if (DedicatedServerRuntime.Instance != null && DedicatedServerRuntime.Instance.ActiveConfig != null)
+                sendRate = DedicatedServerRuntime.Instance.ActiveConfig.targetTickRate;
+
+            StartServer();
+        }
+
+        public override void ConfigureHeadlessFrameRate()
+        {
+            if (isDedicatedServerMode && DedicatedServerRuntime.Instance != null && DedicatedServerRuntime.Instance.ActiveConfig != null)
+            {
+                Application.targetFrameRate = DedicatedServerRuntime.Instance.ActiveConfig.targetTickRate;
+                return;
+            }
+
+            base.ConfigureHeadlessFrameRate();
         }
 
         public void StartSinglePlayerHost()
@@ -220,8 +261,20 @@ namespace KaplaoGames.Network
             kaplaoAssigned = false;
             kaplaoCount = 0;
             ushort listenPort = GetActiveListenPort();
-            PlayerSession.SetPort(listenPort);
-            Debug.Log($"[KaplaoNetworkManager] Server listening on port {listenPort} ({(transport != null ? transport.GetType().Name : "null")}).");
+            if (!isDedicatedServerMode)
+                PlayerSession.SetPort(listenPort);
+
+            string transportName = transport != null ? transport.GetType().Name : "null";
+            if (isDedicatedServerMode)
+            {
+                DedicatedServerLogBuffer.LogNet(
+                    $"Dedicated server started on port {listenPort} ({transportName}), world='{WorldSession.ActiveWorldName}'");
+            }
+            else
+            {
+                Debug.Log($"[KaplaoNetworkManager] Server listening on port {listenPort} ({transportName}).");
+            }
+
             NetworkServer.RegisterHandler<JoinGameMessage>(OnJoinGameMessage);
             KaplaoNicknamePresetCatalog.RequestRefresh(force: true);
 
@@ -249,7 +302,21 @@ namespace KaplaoGames.Network
             PlayerReconnectPositionCache.Clear();
             PlayerRunnerSpawnCache.ClearAll();
 
+            isDedicatedServerMode = false;
+            dedicatedServerPortOverride = null;
+
             base.OnStopServer();
+        }
+
+        public override void OnServerConnect(NetworkConnectionToClient conn)
+        {
+            base.OnServerConnect(conn);
+
+            if (IsDedicatedServerMode && conn != null)
+            {
+                string ip = LevelSessionServer.NormalizeIp(conn.address);
+                DedicatedServerLogBuffer.LogNet($"Client connected: connId={conn.connectionId}, ip={ip}");
+            }
         }
 
         public override void OnClientConnect()
@@ -309,22 +376,35 @@ namespace KaplaoGames.Network
                 initialPreset = "none";
 
             string clientEmail = (message.accountEmail ?? string.Empty).Trim();
+            string sanitizedName = PlayerSession.SanitizeNickname(message.playerName);
+            bool localDedicatedAdmin = IsDedicatedServerMode &&
+                                       DedicatedServerRuntime.Instance != null &&
+                                       DedicatedServerRuntime.Instance.ActiveConfig != null &&
+                                       DedicatedServerRuntime.Instance.ActiveConfig.IsAdminNickname(sanitizedName);
 
-            // STRICT SECURITY: Spawn immediately with isAdmin = false and permission = "none".
-            // Privileges MUST ONLY be granted server-side AFTER a valid online response from VerifyPlayerCoroutine.
+            // STRICT SECURITY: Spawn immediately with isAdmin = false and permission = "none"
+            // (except explicit local dedicated server adminNicknames configured by server operator).
+            // Online privileges MUST ONLY be granted server-side AFTER a valid online response from VerifyPlayerCoroutine.
             NetworkPlayer spawnedPlayer = SpawnPlayer(
                 conn,
                 message.playerName,
                 clientEmail,
                 message.preferredSkinIndex,
-                isAdmin: false,
-                permission: "none",
+                isAdmin: localDedicatedAdmin,
+                permission: localDedicatedAdmin ? "admin" : "none",
                 nicknamePreset: initialPreset,
                 ownedSkinIds: System.Array.Empty<string>(),
                 skinOwnershipVerified: false,
                 authToken: message.authToken,
                 isVerifying: needsVerification,
                 allowUnverifiedAdminSkin: true);
+
+            if (spawnedPlayer != null && IsDedicatedServerMode)
+            {
+                string ip = LevelSessionServer.NormalizeIp(conn.address);
+                DedicatedServerLogBuffer.LogNet(
+                    $"Player joined: '{spawnedPlayer.displayName}' (netId={spawnedPlayer.netId}, ip={ip}, role={spawnedPlayer.role}, localAdmin={localDedicatedAdmin})");
+            }
 
             if (needsVerification && spawnedPlayer != null)
             {
@@ -355,14 +435,22 @@ namespace KaplaoGames.Network
             if (currentPlayer == null)
                 yield break;
 
+            bool localDedicatedAdmin = IsDedicatedServerMode &&
+                                       DedicatedServerRuntime.Instance != null &&
+                                       DedicatedServerRuntime.Instance.ActiveConfig != null &&
+                                       DedicatedServerRuntime.Instance.ActiveConfig.IsAdminNickname(currentPlayer.displayName);
+
             if (verifyResult.Valid)
             {
                 string verifiedEmail = !string.IsNullOrWhiteSpace(verifyResult.Email)
                     ? verifyResult.Email.Trim()
                     : currentPlayer.accountEmail;
 
-                bool verifiedAdmin = verifyResult.IsAdmin;
+                bool verifiedAdmin = verifyResult.IsAdmin || localDedicatedAdmin;
                 string verifiedPermission = string.IsNullOrWhiteSpace(verifyResult.Permission) ? "none" : verifyResult.Permission.Trim();
+                if (localDedicatedAdmin && string.Equals(verifiedPermission, "none", System.StringComparison.OrdinalIgnoreCase))
+                    verifiedPermission = "admin";
+
                 string verifiedPreset = string.IsNullOrWhiteSpace(verifyResult.NicknamePreset) ||
                                         string.Equals(verifyResult.NicknamePreset, "own", System.StringComparison.OrdinalIgnoreCase)
                     ? "none"
@@ -387,8 +475,8 @@ namespace KaplaoGames.Network
             else
             {
                 currentPlayer.isVerifyingAccount = false;
-                currentPlayer.isAdmin = false;
-                currentPlayer.playerPermission = "none";
+                currentPlayer.isAdmin = localDedicatedAdmin;
+                currentPlayer.playerPermission = localDedicatedAdmin ? "admin" : "none";
 
                 // If explicit invalid token (revoked / fake token), reset preset to none.
                 // If offline / network timeout, keep the cached cosmetic preset.
@@ -407,7 +495,7 @@ namespace KaplaoGames.Network
                 }
 
                 Debug.Log(
-                    $"[KaplaoNetworkManager] Background verify failed (networkError={verifyResult.NetworkError}). Privileges set to none.");
+                    $"[KaplaoNetworkManager] Background verify failed (networkError={verifyResult.NetworkError}). Privileges set to {(localDedicatedAdmin ? "admin (local)" : "none")}.");
             }
         }
 
@@ -537,6 +625,9 @@ namespace KaplaoGames.Network
         [Server]
         bool ShouldSpawnAsKaplao(NetworkConnectionToClient conn)
         {
+            if (IsDedicatedServerMode)
+                return false;
+
             if (WorldSession.IsBrowsePlaySession)
                 return false;
 
@@ -585,10 +676,19 @@ namespace KaplaoGames.Network
         }
 
         [Server]
-        public bool TryPromoteRunnerToKaplao(uint runnerNetId, uint? actorNetId = null)
+        public bool TryPromoteRunnerToKaplao(uint runnerNetId, uint? actorNetId = null, bool bypassHubLock = false)
         {
             if (WorldSession.IsBrowsePlaySession)
                 return false;
+
+            if (IsDedicatedServerMode && !bypassHubLock)
+            {
+                DedicatedServerConfig cfg = DedicatedServerRuntime.Instance != null
+                    ? DedicatedServerRuntime.Instance.ActiveConfig
+                    : null;
+                if (cfg != null && (cfg.hubOnlyMode || !cfg.allowKaplaoForAdmins))
+                    return false;
+            }
 
             if (kaplaoPrefab == null)
                 return false;
@@ -794,6 +894,15 @@ namespace KaplaoGames.Network
 
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
+            if (IsDedicatedServerMode && conn != null)
+            {
+                string nick = conn.identity != null && conn.identity.TryGetComponent(out NetworkPlayer np)
+                    ? np.displayName
+                    : $"conn#{conn.connectionId}";
+                string ip = LevelSessionServer.NormalizeIp(conn.address);
+                DedicatedServerLogBuffer.LogNet($"Client disconnected: '{nick}' (connId={conn.connectionId}, ip={ip})");
+            }
+
             KaplaoEditorSessionCache.Clear(conn.connectionId);
             PlayerRunnerSpawnCache.Clear(conn.connectionId);
 

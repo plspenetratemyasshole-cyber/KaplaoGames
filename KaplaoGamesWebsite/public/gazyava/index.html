@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>03:17. ПРОТОКОЛ ГАЗЯВА 3.0: НОЧНАЯ СМЕНА | Kaplao</title>
-  <meta name="description" content="03:17. Протокол Газява 3.0: Ночная смена. Сушняк 99 уровня, 4 акта ночи, схрон, отрыжка в подушку и 12 концовок.">
+  <title>03:17. ПРОТОКОЛ ГАЗЯВА | Kaplao</title>
+  <meta name="description" content="03:17. Протокол Газява. Сушняк 99 уровня, 4 акта ночи, схрон, отрыжка в подушку, Пульс BPM, тайминг-игры и 16 концовок.">
 
   <!-- OpenGraph -->
-  <meta property="og:title" content="03:17. ПРОТОКОЛ ГАЗЯВА 3.0: НОЧНАЯ СМЕНА | Kaplao">
-  <meta property="og:description" content="03:17. Протокол Газява 3.0: Ночная смена. Сушняк 99 уровня, 4 акта ночи, схрон, отрыжка в подушку и 12 концовок.">
+  <meta property="og:title" content="03:17. ПРОТОКОЛ ГАЗЯВА | Kaplao">
+  <meta property="og:description" content="03:17. Протокол Газява. Сушняк 99 уровня, 4 акта ночи, схрон, отрыжка в подушку, Пульс BPM, тайминг-игры и 16 концовок.">
   <meta property="og:url" content="https://kaplao.ru/gazyava">
   <meta property="og:type" content="website">
 
   <!-- Apple & Mobile PWA -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Газява 3.0">
+  <meta name="apple-mobile-web-app-title" content="03:17. Протокол Газява">
   <meta name="theme-color" content="#070b14">
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -66,11 +66,6 @@
       <div class="ascension-rays"></div>
     </div>
 
-    <!-- Тёплый VHS-фильтр (Дюшес из ларька) -->
-    <div id="fxVhs" class="fx-overlay" aria-hidden="true">
-      <div class="vhs-stamp">PLAY ▶ ЛЕТО 2006 • ДВОР</div>
-    </div>
-
     <!-- Алая пульсация сердцебиения (Энергос) с изолированным пульсирующим слоем -->
     <div id="fxHeartbeat" class="fx-overlay" aria-hidden="true">
       <div class="heartbeat-inner"></div>
@@ -82,6 +77,9 @@
     <!-- Оверлей Предрассветного зарева (Акт 4: До будильника) -->
     <div id="fxDawn" class="fx-overlay" aria-hidden="true"></div>
 
+    <!-- Оверлей Сахарного краша (100% сахар) -->
+    <div id="fxSugarCrash" class="fx-overlay" aria-hidden="true"></div>
+
     <!-- Слой оглушения при 100% пробитии в нос -->
     <div id="fxStun" class="fx-overlay" aria-hidden="true">
       <div class="stun-card">
@@ -90,7 +88,8 @@
         <div class="stun-track"><div id="stunFill" class="stun-fill"></div></div>
       </div>
     </div>
-    <!-- Шапка: часы, мета, статы, схрон, звук -->
+
+    <!-- Шапка: часы, мета, статы, пульс, схрон, звук -->
     <header class="hud-top">
       <div class="clock-box">
         <div id="clockVal" class="clock-time">03:17</div>
@@ -98,10 +97,9 @@
       </div>
 
       <div class="hud-stats">
-        <div id="capsPill" class="stat-pill pill-caps">🪙 3</div>
+        <div id="capsPill" class="stat-pill pill-caps">🪙 1</div>
         <div id="scorePill" class="stat-pill pill-score">🏆 0</div>
-        <div id="sipsPill" class="stat-pill pill-sips">✨ 0/8</div>
-        <div id="comboPill" class="stat-pill pill-combos">🥨 0/5</div>
+        <div id="pulsePill" class="stat-pill pill-pulse">❤️ 72</div>
         <button id="shopBtn" class="icon-btn btn-shop" type="button" aria-label="Ночной схрон">
           <span class="shop-icon">🛒</span>
           <span id="shopBadge" class="shop-badge"></span>
@@ -121,6 +119,20 @@
     <!-- Бегущая постироничная строка статуса -->
     <div id="memeTicker" class="meme-ticker">Вась, сушняк душит. Неси газяву и хрумку!</div>
 
+    <!-- Статус соперника в 1v1 PvP Дуэли -->
+    <div id="pvpOppBar" class="pvp-opp-bar" style="display:none;">
+      <span class="pvp-opp-left">
+        <span id="pvpOppStatus" class="pvp-opp-status">🧊</span>
+        <span id="pvpOppNick" class="pvp-opp-nick">Соперник</span>
+      </span>
+      <span class="pvp-opp-metrics">
+        <span id="pvpOppThirst">🏜️ 34%</span>
+        <span id="pvpOppNoise">🔊 0%</span>
+        <span id="pvpOppScore">🏆 0</span>
+      </span>
+      <span id="pvpChaseText" class="pvp-chase-text" style="display:none;"></span>
+    </div>
+
     <!-- Шкалы Вася (Сушняк, Газы в нос, Сахар, Шум, Газация бутылки) -->
     <section class="meters-grid" aria-label="Показатели Вася">
       <!-- Сушняк (на всю ширину) -->
@@ -137,7 +149,7 @@
         </div>
       </div>
 
-      <!-- Пробитие в нос / Газы (на всю ширину с Золотой зоной) -->
+      <!-- Пробитие в нос / Газы (на всю ширину с динамической Золотой зоной) -->
       <div class="meter-item full">
         <div class="meter-head">
           <div class="meter-title">
@@ -147,8 +159,8 @@
           <span id="fizzVal" class="meter-val">0%</span>
         </div>
         <div class="track tall">
-          <div class="golden-zone"></div>
-          <div class="golden-label">ЗОЛОТО 70–90</div>
+          <div id="goldenZone" class="golden-zone"><div id="goldenCore" class="golden-core"></div></div>
+          <div id="goldenLabel" class="golden-label">ЗОЛОТО</div>
           <div id="fizzFill" class="fill" style="width: 0%;"></div>
         </div>
       </div>
@@ -156,7 +168,7 @@
       <!-- Ряд 3: 3 равные колонки (Сахар, Шум, Газ бутылки) -->
       <div class="meter-item">
         <div class="meter-head">
-          <span class="meter-title">🍬 САХАР</span>
+          <span id="sugarTitle" class="meter-title">🍬 САХАР</span>
           <span id="sugarVal" class="meter-val">0%</span>
         </div>
         <div class="track">
@@ -190,13 +202,33 @@
       <!-- Кинематографичный баннер смены Акта ночи -->
       <div id="actBanner" class="act-banner" aria-live="assertive"></div>
 
-      <!-- Тренер интерактивного обучения -->
-      <div id="tutCoach" class="tut-coach" style="display:none;">
-        <div class="tut-coach-header">
-          <span id="tutCoachTitle" class="tut-coach-title">✨ ЗОЛОТАЯ ЗОНА</span>
-          <button id="tutCoachSkip" class="tut-coach-skip" type="button" aria-label="Пропустить подсказку">✕</button>
+      <!-- Предупреждение о входящей пакости в PvP -->
+      <div id="pvpAttackAlert" class="pvp-attack-alert" style="display:none;"></div>
+      <!-- Радар ближайшего ночного события / рейда (за 4с) -->
+      <div id="eventRadar" class="event-radar" style="display:none;"></div>
+
+      <!-- Панель живого наблюдателя после нокаута при лидерстве по очкам (Патч 8.0A) -->
+      <div id="pvpSpectatorPanel" class="pvp-spectator-panel" style="display:none;">
+        <div class="spec-head">
+          <span class="spec-title">👁️ НАБЛЮДЕНИЕ ЗА СОПЕРНИКОМ</span>
+          <span id="specOppNick" class="spec-opp-nick">Соперник</span>
         </div>
-        <div id="tutCoachText" class="tut-coach-text">Зажми бутылку и отпусти на 70–90% — заморозишь сушняк и получишь 🪙!</div>
+        <div class="spec-chase-box">
+          <div id="specChaseText" class="spec-chase-text">🎯 Цель соперника: 0 / 0 (ещё 0 оч.)</div>
+          <div class="spec-chase-track"><div id="specChaseFill" class="spec-chase-fill"></div></div>
+        </div>
+        <div class="spec-metrics-row top-row">
+          <div class="spec-chip"><span id="specOppClock">⏰ 03:17</span></div>
+          <div class="spec-chip"><span id="specOppDrink">🥤 Кола</span></div>
+          <div class="spec-chip"><span id="specOppStatus">🧊 Ждёт</span></div>
+        </div>
+        <div class="spec-metrics-row bot-row">
+          <div class="spec-chip"><span id="specOppThirst">🏜️ 34%</span></div>
+          <div class="spec-chip"><span id="specOppNoise">🔊 0%</span></div>
+          <div id="specOppSugarChip" class="spec-chip"><span id="specOppSugar">🍬 0%</span></div>
+          <div id="specOppPulseChip" class="spec-chip"><span id="specOppPulse">❤️ 72</span></div>
+        </div>
+        <button id="pvpSurrenderBtn" class="btn-secondary spec-surrender-btn" type="button">🏳️ Сдаться и завершить</button>
       </div>
 
       <!-- Многослойная аура холодильника (без рывков градиента) -->
@@ -347,11 +379,14 @@
       <!-- Всплывающие мемные цитаты (компактный тост над holdHint) -->
       <div id="toastLayer" aria-live="polite"></div>
 
-      <!-- Контекстная подсказка под бутылкой -->
-      <div id="holdHint" class="hold-hint">ЗАЖМИ БУТЫЛКУ, ВАСЬ!</div>
+      <!-- Контекстная подсказка под бутылкой + кнопка сбития шума -->
+      <div class="hold-hint-row">
+        <div id="holdHint" class="hold-hint">ЗАЖМИ БУТЫЛКУ, ВАСЬ!</div>
+        <button id="quietBtn" class="quiet-pill-btn" type="button" aria-label="Сбить шум (мини-игра)">🤫 ТИШИНА</button>
+      </div>
 
       <!-- Строка активных баффов -->
-      <div id="buffsRow" class="buffs-row" style="display:none;"></div>
+      <div id="buffsRow" class="buffs-row is-empty"></div>
     </section>
 
     <!-- Искушение обычной водой (>68% сушняка) -->
@@ -362,59 +397,78 @@
       </button>
     </div>
 
-    <!-- Арсенал 6 напитков («Ларёк в 3 ночи») -->
+    <!-- Арсенал 4 напитков («Ларёк») -->
     <div class="dock-header">
-      <span>🏪 ЛАРЁК В 03:17 (СВАЙПАЙ →)</span>
+      <span>🏪 ЛАРЁК</span>
+      <span id="progressCounters">✨ 0/8 • 🥨 0/5</span>
       <span id="activeDrinkName">Кола 2007</span>
     </div>
     <nav id="drinkDock" class="drink-dock" aria-label="Выбор газявы">
       <button class="drink-card active" type="button" data-drink="cola">
+        <span id="cd-cola" class="drink-cd ready">✨</span>
         <span id="corner-cola" class="drink-corner">4°</span>
         <span class="drink-emoji">🥤</span>
         <span class="drink-name">Кола 2007</span>
         <span class="drink-perk">Мощно • +Сахар</span>
       </button>
       <button class="drink-card" type="button" data-drink="mineral">
+        <span id="cd-mineral" class="drink-cd ready">✨</span>
         <span id="corner-mineral" class="drink-corner">3°</span>
         <span class="drink-emoji">🫧</span>
         <span class="drink-name">Минералка</span>
-        <span class="drink-perk">0 сахара • 2x газ</span>
-      </button>
-      <button class="drink-card" type="button" data-drink="duchess">
-        <span id="corner-duchess" class="drink-corner">5°</span>
-        <span class="drink-emoji">🍐</span>
-        <span class="drink-name">Дюшес</span>
-        <span class="drink-perk">VHS • -Шум</span>
+        <span class="drink-perk">0 сах • Шум/Газ</span>
       </button>
       <button class="drink-card" type="button" data-drink="energy">
-        <span id="corner-energy" class="drink-corner energy-cnt">⚡0/5</span>
+        <span id="cd-energy" class="drink-cd ready">✨</span>
+        <span id="corner-energy" class="drink-corner energy-cnt">⚡ОК</span>
         <span class="drink-emoji">⚡</span>
         <span class="drink-name">Энергос</span>
-        <span class="drink-perk">Турбо-часы</span>
-      </button>
-      <button class="drink-card" type="button" data-drink="brine">
-        <span id="corner-brine" class="drink-corner brine-cnt">🥒3</span>
-        <span class="drink-emoji">🥒</span>
-        <span class="drink-name">Рассол</span>
-        <span class="drink-perk">Сброс сахара</span>
+        <span class="drink-perk">x1.5 очки • Пульс</span>
       </button>
       <button class="drink-card" type="button" data-drink="flat">
         <span id="corner-flat" class="drink-corner">23°</span>
         <span class="drink-emoji">🫠</span>
         <span class="drink-name">Выдохлась</span>
-        <span class="drink-perk">Тёплая боль</span>
+        <span class="drink-perk">0 шума • Боль</span>
       </button>
     </nav>
   </main>
+
+  <!-- ========================================================================
+       ОБУЧЕНИЕ 2.0: ПРОЖЕКТОР, УКАЗАТЕЛЬ И КАРТОЧКА ТРЕНЕРА (ВНЕ #app)
+       ======================================================================== -->
+  <div id="tutSpotlightRing" class="tut-spotlight-ring" style="display:none;" aria-hidden="true"></div>
+  <div id="tutPointerBadge" class="tut-pointer-badge" style="display:none;" aria-hidden="true">👇 ЖМИ!</div>
+  <div id="tutCoach" class="tut-coach pos-bottom" style="display:none;">
+    <div class="tut-coach-header">
+      <span id="tutCoachTitle" class="tut-coach-title">✨ ЗОЛОТАЯ ЗОНА</span>
+      <span id="tutCoachProgress" class="tut-coach-progress">Шаг 1/12</span>
+      <button id="tutCoachSkip" class="tut-coach-skip" type="button" aria-label="Пропустить подсказку">✕</button>
+    </div>
+    <div id="tutCoachText" class="tut-coach-text">Зажми бутылку и отпусти в золотой полосе!</div>
+    <div class="tut-coach-footer">
+      <button id="tutCoachDisableAll" class="tut-coach-disable" type="button">Отключить обучение</button>
+      <button id="tutCoachNext" class="tut-coach-next" type="button">Понял, дальше →</button>
+    </div>
+  </div>
 
   <!-- ========================================================================
        МОДАЛЬНОЕ ОКНО НОЧНЫХ ИВЕНТОВ
        ======================================================================== -->
   <div id="eventModal" class="event-backdrop" role="dialog" aria-modal="true">
     <div id="eventCard" class="event-card">
+      <div id="evTutOverlay" class="ev-tut-overlay" style="display:none;">
+        <div class="ev-tut-pill">🎓 ОБУЧЕНИЕ МИНИ-ИГРЕ</div>
+        <div id="evTutTitle" class="ev-tut-title"></div>
+        <ul id="evTutBullets" class="ev-tut-bullets"></ul>
+        <button id="evTutStartBtn" class="btn-primary" type="button" style="margin-bottom:0;">ПОНЯЛ, ПОГНАЛИ! (SPACE)</button>
+      </div>
       <div id="evTag" class="ev-tag">⚠️ НОЧНОЙ СТЕЛС</div>
       <h2 id="evTitle" class="ev-title">СОБЫТИЕ</h2>
       <p id="evDesc" class="ev-desc"></p>
+      <div id="evTutTip" class="ev-tut-tip" style="display:none;"></div>
+
+      <div id="evFeedback" class="ev-feedback" style="display:none;"></div>
 
       <!-- Контент ивента рендерится динамически -->
       <div id="evBody"></div>
@@ -426,6 +480,7 @@
         </div>
         <div class="ev-bar-track">
           <div id="evSweetZone" class="ev-sweet-zone"></div>
+          <div id="evCursor" class="ev-cursor"></div>
           <div id="evBarFill" class="ev-bar-fill"></div>
         </div>
       </div>
@@ -441,7 +496,7 @@
       <div class="shop-head">
         <div class="shop-head-title">
           <span>🛒 НОЧНОЙ СХРОН</span>
-          <span class="shop-caps-badge">🪙 <span id="shopCapsVal">3</span></span>
+          <span class="shop-caps-badge">🪙 <span id="shopCapsVal">1</span></span>
         </div>
         <button id="closeShopBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
       </div>
@@ -455,10 +510,17 @@
        ======================================================================== -->
   <div id="startScreen" class="full-screen visible">
     <a href="/" class="back-site-link">← kaplao.ru</a>
+    <button id="versionBtn" class="version-pill-btn" type="button" aria-label="Версия игры и список изменений">
+      <span id="versionLabel">v9.0</span>
+      <span class="version-icon">📋</span>
+      <span id="versionNewDot" class="version-new-dot" aria-hidden="true"></span>
+    </button>
     <div class="card-shell">
       <div class="hero-pill">03:17 AM • ВАСЬ НА КУХНЕ</div>
-      <h1 class="hero-title">03:17. ПРОТОКОЛ ГАЗЯВА 3.1</h1>
+      <h1 class="hero-title">03:17. ПРОТОКОЛ ГАЗЯВА</h1>
       <p class="hero-sub">Ночная оборона холодильника.</p>
+
+      <div id="accountBar" class="account-bar"><span class="acc-icon">👤</span> <span class="acc-name">Загрузка...</span></div>
 
       <div id="hcTrophyBanner" class="hc-trophy-banner">🏆 ХАРДКОР «ПОХМЕЛЬЕ 1 ЯНВАРЯ» ПРОЙДЕН!</div>
 
@@ -493,15 +555,17 @@
           <div class="rec-lbl">Хрумок</div>
         </div>
         <div class="rec-cell">
-          <div id="recEndings" class="rec-val">0/12</div>
+          <div id="recEndings" class="rec-val">0/16</div>
           <div class="rec-lbl">Концовки</div>
         </div>
       </div>
 
       <button id="startBtn" class="btn-primary" type="button">ОТКРЫТЬ ХОЛОДИЛЬНИК (СТАРТ)</button>
+      <button id="startPvpBtn" class="btn-pvp" type="button">⚔️ ДУЭЛЬ 1v1 (МУЛЬТИПЛЕЕР)</button>
       <div class="menu-secondary-row">
+        <button id="startLeaderboardBtn" class="btn-secondary" type="button">🏆 ТОП ВАСЕЙ</button>
         <button id="startRulesBtn" class="btn-secondary" type="button">📜 ПРАВИЛА</button>
-        <button id="startAlbumBtn" class="btn-secondary" type="button">📖 КОНЦОВКИ (0/12)</button>
+        <button id="startAlbumBtn" class="btn-secondary" type="button">📖 КОНЦОВКИ (0/16)</button>
       </div>
     </div>
   </div>
@@ -512,7 +576,10 @@
   <div id="endScreen" class="full-screen">
     <div class="card-shell">
       <div id="endEmoji" class="end-emoji">👼</div>
-      <div id="endBadge" class="end-badge win">ПОБЕДА</div>
+      <div class="end-badge-row" style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:6px;">
+        <div id="endBadge" class="end-badge win">ПОБЕДА</div>
+        <div id="endRankBadge" class="stat-pill" style="font-size:0.75rem; border-color:#fde047; color:#fde047; font-weight:900;">РАНГ: S</div>
+      </div>
       <h2 id="endTitle" class="end-title">ВОЗНЕСЕНИЕ ВАСЯ</h2>
       <p id="endDesc" class="end-desc"></p>
 
@@ -535,20 +602,108 @@
         </div>
       </div>
 
+      <div id="endLbBox" class="end-lb-box">
+        <div id="endLbStatus" class="end-lb-status"></div>
+        <div id="endLbSubmitBox" class="end-lb-submit" style="display:none;">
+          <input id="guestNickInput" type="text" maxlength="20" autocomplete="nickname" placeholder="Введи ник (2–20 симв.)">
+          <button id="guestSubmitBtn" type="button" class="btn-lb-send">🏆 В ТОП</button>
+        </div>
+      </div>
+
+      <div id="endMedalsRow" class="end-medals-row" style="display:none;"></div>
+      <div id="pvpSeriesBanner" class="pvp-series-banner" style="display:none;"></div>
+      <div id="pvpCompareBox" class="pvp-compare-box" style="display:none;"></div>
+      <div id="pvpEloResultBox" class="pvp-elo-result-box" style="display:none;"></div>
+      <div id="pvpRematchStatus" class="pvp-rematch-status" style="display:none;"></div>
+      <button id="pvpRematchBtn" class="btn-pvp" type="button" style="display:none;">⚔️ РЕВАНШ</button>
+      <button id="endLeaderboardBtn" class="btn-secondary" type="button">🏆 СМОТРЕТЬ ТОП ВАСЕЙ</button>
       <button id="shareBtn" class="btn-share" type="button">📋 Скопировать результат для чата</button>
       <button id="restartBtn" class="btn-primary" type="button">ЕЩЁ ОДНА НОЧЬ, ВАСЬ!</button>
-      <button id="endAlbumBtn" class="btn-secondary" type="button">📖 АЛЬБОМ КОНЦОВОК (0/12)</button>
+      <button id="endAlbumBtn" class="btn-secondary" type="button">📖 АЛЬБОМ КОНЦОВОК (0/16)</button>
       <button id="toMenuBtn" class="btn-secondary" type="button">🏠 СМЕНИТЬ РЕЖИМ</button>
     </div>
   </div>
 
   <!-- ========================================================================
-       МОДАЛКА АЛЬБОМА КОНЦОВОК (12 ШТ.)
+       МОДАЛКА ГЛОБАЛЬНОГО ТОПА ВАСЕЙ (ПАТЧ 5.0 / 8.0)
+       ======================================================================== -->
+  <div id="leaderboardModal" class="event-backdrop" role="dialog" aria-modal="true">
+    <div class="album-card lb-card">
+      <div class="album-head">
+        <div class="album-title">🏆 ТОП ВАСЕЙ</div>
+        <div class="lb-head-actions">
+          <button id="lbMyStatsBtn" class="lb-my-stats-btn" type="button">👤 МОЯ СТАТА</button>
+          <button id="closeLbBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+        </div>
+      </div>
+      <div class="lb-tabs">
+        <button id="lbTabClassic" class="lb-tab-btn active" type="button">🌙 КЛАССИКА</button>
+        <button id="lbTabHardcore" class="lb-tab-btn" type="button">🔥 ХАРДКОР</button>
+        <button id="lbTabRanked" class="lb-tab-btn" type="button">⚔️ ELO</button>
+      </div>
+      <div id="lbList" class="album-list lb-list"></div>
+      <div id="lbMyRankBar" class="lb-my-rank"></div>
+      <button id="lbOkBtn" class="btn-secondary" type="button" style="margin-bottom:0;">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       МОДАЛКА ПРОФИЛЯ СТАТИСТИКИ ИГРОКА (ПАТЧ 8.0)
+       ======================================================================== -->
+  <div id="playerProfileModal" class="event-backdrop" role="dialog" aria-modal="true" style="z-index: 70;">
+    <div class="album-card profile-card">
+      <div class="album-head">
+        <div class="album-title">👤 ПРОФИЛЬ ИГРОКА</div>
+        <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="profileBody" class="profile-body">
+        <div class="profile-hero">
+          <div class="profile-nick-row">
+            <span id="profileNick" class="profile-nick">Вась</span>
+            <span id="profileVerifiedBadge" class="lb-verified-badge" style="display:none;" title="Верифицированный аккаунт Kaplao">✓</span>
+          </div>
+          <div id="profileLeagueLine" class="profile-league-line">🎯 Калибровка 0/3</div>
+          <div id="profilePeakLine" class="profile-peak-line">Пик ELO: 1200</div>
+        </div>
+        <div class="profile-stats-grid">
+          <div class="profile-stat-box is-ranked">
+            <div class="profile-stat-title">⚔️ Ранговый PvP</div>
+            <div id="profileRankedMain" class="profile-stat-main">0W / 0L</div>
+            <div id="profileRankedSub" class="profile-stat-sub">Винрейт: 0%</div>
+          </div>
+          <div class="profile-stat-box is-unranked">
+            <div class="profile-stat-title">🎮 Обычный PvP</div>
+            <div id="profileUnrankedMain" class="profile-stat-main">0W / 0L</div>
+            <div id="profileUnrankedSub" class="profile-stat-sub">Винрейт: 0%</div>
+          </div>
+          <div class="profile-stat-box is-classic">
+            <div class="profile-stat-title">🌙 Соло Классика</div>
+            <div id="profileClassicMain" class="profile-stat-main">—</div>
+            <div id="profileClassicSub" class="profile-stat-sub">Ранг: —</div>
+          </div>
+          <div class="profile-stat-box is-hardcore">
+            <div class="profile-stat-title">🔥 Соло Хардкор</div>
+            <div id="profileHardcoreMain" class="profile-stat-main">—</div>
+            <div id="profileHardcoreSub" class="profile-stat-sub">Ранг: —</div>
+          </div>
+        </div>
+        <div class="profile-hist-section">
+          <div class="profile-hist-title">📜 ПОСЛЕДНИЕ ДУЭЛИ</div>
+          <div id="profileHistoryList" class="profile-hist-list"></div>
+        </div>
+      </div>
+      <div id="profileStatusMsg" class="profile-status-msg" style="display:none;"></div>
+      <button id="profileOkBtn" class="btn-secondary" type="button" style="margin-bottom:0;">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       МОДАЛКА АЛЬБОМА КОНЦОВОК (16 ШТ.)
        ======================================================================== -->
   <div id="albumModal" class="event-backdrop" role="dialog" aria-modal="true">
     <div class="album-card">
       <div class="album-head">
-        <div id="albumTitle" class="album-title">📖 КОНЦОВКИ: 0/12</div>
+        <div id="albumTitle" class="album-title">📖 КОНЦОВКИ: 0/16</div>
         <button id="closeAlbumBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
       </div>
       <div id="albumList" class="album-list"></div>
@@ -562,54 +717,225 @@
   <div id="rulesModal" class="event-backdrop" role="dialog" aria-modal="true">
     <div class="album-card">
       <div class="album-head">
-        <div class="album-title">📜 КАК ВЫЖИТЬ В 03:17</div>
+        <div class="album-title">📜 КАК ВЫЖИТЬ В 03:17. ПРОТОКОЛ ГАЗЯВА</div>
         <button id="closeRulesBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
       </div>
       <div class="album-list">
         <div class="album-item unlocked">
           <div class="album-emoji">✨</div>
           <div>
-            <div class="album-name">Золотая зона (70–90%)</div>
-            <div class="album-hint">Зажимай бутылку и отпускай в золотой полосе: получишь заморозку сушняка, очки и крышечки 🪙. Не пережми до 100% — закашляешься!</div>
+            <div class="album-name">Динамическая Золотая зона и КД</div>
+            <div class="album-hint">Золотая полоса двигается и сужается по ходу ночи! Отпусти бутылку в ней: заморозишь сушняк, получишь очки и 🪙. Но газы сбросятся в 0%, и включится перезарядка (КД)! КД у каждого напитка отдельный — можно менять бутылки!</div>
+          </div>
+        </div>
+        <div class="album-item unlocked">
+          <div class="album-emoji">🥤</div>
+          <div>
+            <div class="album-name">4 Напитка и Пульс BPM ❤️</div>
+            <div class="album-hint">Кола — база (+сахар). Минералка — 0 сахара, но много газа и шума. Энергос даёт x1.5 ко всем очкам, но разгоняет Пульс! Не пей энергос при пульсе 170+ (на 210 BPM — улетишь в Астрал ⚡!). Выдохшаяся — 0 шума, но тёплая боль.</div>
           </div>
         </div>
         <div class="album-item unlocked">
           <div class="album-emoji">🥨</div>
           <div>
             <div class="album-name">Хрумка и ИМБА-комбо</div>
-            <div class="album-hint">Сбивает Сахарный долг (но сушит и шумит). Сделай Золотой глоток за 4.5с после Хрумки = +450 очков и +4 🪙!</div>
+            <div class="album-hint">Хрумка сбивает Сахарный долг (-32%), но сушит и шумит (+15 шума). Сделай Золотой глоток за 4.5с после Хрумки = +250 очков и +3 🪙!</div>
           </div>
         </div>
         <div class="album-item unlocked">
-          <div class="album-emoji">❄️</div>
+          <div class="album-emoji">🍬</div>
           <div>
-            <div class="album-name">Морозилка и 🫧 Выдыхание</div>
-            <div class="album-hint">Тёплая газява хуже сбивает сушняк и быстрее выдыхается. Остужай в Морозилке (не передержи до 0°C — станет льдом!). Если газы упали — жми «Встряхнуть» (осторожно: пойдёт быстрая пена!).</div>
+            <div class="album-name">Сахарный краш (100%)</div>
+            <div class="album-hint">При 70%+ сахара Кола/Энергос слабеют и сужают Золотую зону. На 100% наступает Сахарный краш: сладкие золотые глотки НЕ замораживают сушняк, газы скачут, а пульс и шум растут каждые 4с! Спасайся Хрумкой до &le;75% или Минералкой.</div>
           </div>
         </div>
         <div class="album-item unlocked">
-          <div class="album-emoji">💨</div>
+          <div class="album-emoji">🤫</div>
           <div>
-            <div class="album-name">В подушку и 🚽 Туалет</div>
-            <div class="album-hint">Газы копятся в Васе: зажимай «В подушку», иначе бахнет Мега-отрыжка (+45 шума). Полный клапан трясёт руки — ходи в Туалет по стелсу и решай, смывать ли в 4 утра.</div>
+            <div class="album-name">Балансир тишины (Q)</div>
+            <div class="album-hint">Когда шум &ge;20%, жми «🤫 -ШУМ» (или <code>Q</code>): удерживай инерционный бегунок в зелёной зоне, чтобы сбросить 24–32% шума и получить +150 очков и +1 🪙!</div>
+          </div>
+        </div>
+        <div class="album-item unlocked">
+          <div class="album-emoji">🔊</div>
+          <div>
+            <div class="album-name">Опасный шум хрущёвки</div>
+            <div class="album-hint">Шумит всё: глотки, смена напитка (клавиши 1–4), морозилка (гул компрессора!), колка льда (+9), хруст (+15) и смыв бачка (+32). Удержи шум &le;45% всю ночь ради секретной концовки «Ниндзя»!</div>
+          </div>
+        </div>
+        <div class="album-item unlocked">
+          <div class="album-emoji">🎯</div>
+          <div>
+            <div class="album-name">Тайминг-испытания и Туалет</div>
+            <div class="album-hint">Крышка, Батя, Пакет, Холодильник и Половицы в туалет требуют скилла! Лови бегунок в зелёной зоне и держи дыхание от Бати. В туалете решай: смыть как человек или позорно сбежать.</div>
           </div>
         </div>
         <div class="album-item unlocked">
           <div class="album-emoji">🛒</div>
           <div>
-            <div class="album-name">Ночной Схрон и 4 Акта</div>
-            <div class="album-hint">Трать крышечки 🪙 на лёд, жвачку (даёт Дыхание Дракона!), свежую 2-литровку и глушитель шума. В 5 утра (Акт III) гаснет свет и пищит холодильник!</div>
+            <div class="album-name">7 постоянных апгрейдов в Схроне</div>
+            <div class="album-hint">Копи крышечки 🪙 на вечные улучшения: 3 уровня Шерстяных носков (-20/-35/-50% шума), Орлиный глаз, Инсулиновый щит, Верблюжий клапан, Крио-термос, Хруст-мастер и Кардио-валидол + Мятную жвачку с Дыханием Дракона!</div>
           </div>
         </div>
         <div class="album-item unlocked">
           <div class="album-emoji">⌨️</div>
           <div>
             <div class="album-name">Управление на ПК</div>
-            <div class="album-hint"><code>Space</code> пить, <code>H/E</code> хрумка, <code>F</code> морозилка/лёд, <code>B</code> в подушку, <code>T</code> туалет, <code>X</code> встряхнуть, <code>S</code> схрон, <code>1–6</code> напитки, <code>Esc</code> закрыть окна.</div>
+            <div class="album-hint"><code>Space</code> пить / действие в ивентах, <code>Q</code> сбить шум, <code>H/E</code> хрумка, <code>F</code> морозилка/лёд, <code>B</code> в подушку, <code>T</code> туалет, <code>X</code> встряхнуть, <code>S</code> схрон, <code>1–4</code> напитки, <code>Esc</code> закрыть окна.</div>
           </div>
         </div>
       </div>
       <button id="rulesOkBtn" class="btn-secondary" type="button" style="margin-bottom:0;">ПОНЯЛ, ВАСЬ!</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       МОДАЛКА ИСТОРИИ ОБНОВЛЕНИЙ (ПАТЧ 7.1)
+       ======================================================================== -->
+  <div id="changelogModal" class="event-backdrop" role="dialog" aria-modal="true" style="z-index: 62;">
+    <div class="album-card">
+      <div class="album-head">
+        <div class="album-title">📋 ИСТОРИЯ ОБНОВЛЕНИЙ</div>
+        <button id="closeChangelogBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="changelogList" class="album-list changelog-list"></div>
+      <button id="changelogOkBtn" class="btn-secondary" type="button" style="margin-bottom:0;">КРУТО, ВАСЬ!</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       МОДАЛЬНОЕ ОКНО 1v1 PVP ДУЭЛИ (ПАТЧ 7.0)
+       ======================================================================== -->
+  <div id="pvpModal" class="event-backdrop" role="dialog" aria-modal="true" style="z-index: 65;">
+    <div class="pvp-modal-card">
+      <div class="album-head">
+        <div class="album-title" style="color:#f472b6;">⚔️ ДУЭЛЬ 1v1 (МУЛЬТИПЛЕЕР)</div>
+        <button id="closePvpBtn" class="icon-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="pvpWinLoss" class="pvp-wl-strip">⚔️ Дуэли: 0 побед • 0 поражений</div>
+
+      <!-- Экран входа в PvP -->
+      <div id="pvpEntryView">
+        <div id="pvpRankedCard" class="pvp-ranked-card">
+          <div class="pvp-ranked-head">
+            <span class="pvp-ranked-tag">⚔️ РЕЙТИНГ 1v1</span>
+            <span id="pvpRankedRankBadge" class="pvp-ranked-badge">🎯 Калибровка 0/3</span>
+          </div>
+          <div id="pvpRankedSub" class="pvp-ranked-sub">3 калибровочных боя до открытия лиги и таблицы ELO</div>
+          <div id="pvpGuestNickWrap" class="pvp-guest-nick-wrap" style="display:none;">
+            <input id="pvpGuestNickInput" type="text" maxlength="20" autocomplete="nickname" placeholder="Твой ник для рейтинга">
+          </div>
+          <button id="pvpRankedBtn" class="btn-pvp pvp-ranked-btn" type="button">🏆 РАНГОВЫЙ МАТЧ (ELO)</button>
+        </div>
+
+        <button id="pvpCreateBtn" class="btn-secondary" type="button" style="border-color:rgba(244,114,182,0.45);">🏠 КОМНАТА С ДРУГОМ</button>
+        <button id="pvpQuickBtn" class="btn-primary" type="button">⚡ ОБЫЧНЫЙ МАТЧ</button>
+
+        <div class="pvp-join-row">
+          <input id="pvpRoomInput" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="КОД (4)">
+          <button id="pvpJoinBtn" class="btn-secondary" type="button">🚪 ВОЙТИ</button>
+        </div>
+      </div>
+
+      <!-- Экран поиска быстрого / рангового матча -->
+      <div id="pvpQuickView" style="display:none;">
+        <div class="pvp-quick-box">
+          <div id="pvpQuickSpinner" class="pvp-quick-spinner">⚡</div>
+          <div id="pvpQuickText" class="pvp-quick-text">Ищем второго Вася в ночной кухне...</div>
+        </div>
+        <button id="pvpCancelQuickBtn" class="btn-secondary" type="button" style="margin-bottom:0;">✕ Отмена</button>
+      </div>
+
+      <!-- Лобби комнаты -->
+      <div id="pvpRoomView" style="display:none;">
+        <div class="pvp-code-box">
+          <span class="pvp-code-lbl">КОД КОМНАТЫ</span>
+          <span id="pvpRoomCodeVal" class="pvp-code-val">----</span>
+        </div>
+
+        <button id="pvpCopyLinkBtn" class="btn-share" type="button">📋 КОПИРОВАТЬ ССЫЛКУ</button>
+        <button id="pvpCopyWatchLinkBtn" class="btn-share pvp-watch-link-btn" type="button">📺 ССЫЛКА ДЛЯ ЗРИТЕЛЕЙ</button>
+
+        <div id="pvpSeriesRow" class="pvp-series-row" style="display:none;">
+          <span class="pvp-series-lbl">СЕРИЯ:</span>
+          <button class="pvp-series-btn active" type="button" data-bo="1">BO1</button>
+          <button class="pvp-series-btn" type="button" data-bo="3">BO3</button>
+          <button class="pvp-series-btn" type="button" data-bo="5">BO5</button>
+        </div>
+
+        <div id="pvpSpectatorCountBadge" class="pvp-spectator-badge" style="display:none;">👁️ Зрителей на Газява-ТВ: 0</div>
+
+        <div id="pvpSlots" class="pvp-slots"></div>
+
+        <button id="pvpReadyBtn" class="btn-pvp" type="button">✅ ГОТОВ К ДУЭЛИ</button>
+        <button id="pvpLeaveBtn" class="btn-secondary" type="button" style="margin-bottom:0;">🚪 ВЫЙТИ ИЗ КОМНАТЫ</button>
+      </div>
+
+      <div id="pvpStatusMsg" class="pvp-status-msg"></div>
+    </div>
+  </div>
+
+  <!-- Модалка 3-этапного голосования и драфта перков перед дуэлью (Патч 9.0) -->
+  <div id="pvpVoteModal" class="event-backdrop" role="dialog" aria-modal="true" style="z-index: 75;">
+    <div class="pvp-modal-card pvp-vote-card">
+      <div class="pvp-vote-head">
+        <span id="pvpVoteStage" class="pvp-vote-stage">ЭТАП 1/3 • СЛОЖНОСТЬ</span>
+        <div class="pvp-vote-head-right">
+          <span id="pvpVoteTimer" class="pvp-vote-timer">7с</span>
+          <button id="closePvpVoteBtn" class="icon-btn" type="button" aria-label="Покинуть дуэль">✕</button>
+        </div>
+      </div>
+      <div id="pvpVoteSub" class="pvp-vote-sub">Голосуйте оба! При ничьей решает монетка 50/50 🎲</div>
+      <div id="pvpVoteGrid" class="pvp-vote-grid">
+        <button id="pvpVoteOptA" class="pvp-vote-opt" type="button">
+          <span id="pvpVoteOptAEmoji" class="pvp-vote-emoji">🌙</span>
+          <span id="pvpVoteOptATitle" class="pvp-vote-title">КЛАССИКА</span>
+          <span id="pvpVoteOptADesc" class="pvp-vote-desc">03:17→07:00 • 3 мин • Стандарт</span>
+          <div id="pvpVoteBadgesA" class="pvp-vote-badges"></div>
+        </button>
+        <button id="pvpVoteOptB" class="pvp-vote-opt" type="button">
+          <span id="pvpVoteOptBEmoji" class="pvp-vote-emoji">🔥</span>
+          <span id="pvpVoteOptBTitle" class="pvp-vote-title">ХАРДКОР</span>
+          <span id="pvpVoteOptBDesc" class="pvp-vote-desc">02:00→08:00 • 3.5 мин • x1.2 очки</span>
+          <div id="pvpVoteBadgesB" class="pvp-vote-badges"></div>
+        </button>
+      </div>
+      <div id="pvpPerkGrid" class="pvp-perk-grid" style="display:none;"></div>
+      <div id="pvpCoinArena" class="pvp-coin-arena" style="display:none;" aria-hidden="true">
+        <div id="pvpCoinDisc" class="pvp-coin-disc">
+          <div id="pvpCoinFaceA" class="pvp-coin-face face-a">🌙</div>
+          <div id="pvpCoinFaceB" class="pvp-coin-face face-b">🔥</div>
+        </div>
+      </div>
+      <div id="pvpVoteResult" class="pvp-vote-result"></div>
+    </div>
+  </div>
+
+  <!-- Оверлей обратного отсчёта старта дуэли (3.. 2.. 1.. 03:17!) -->
+  <div id="pvpCountdown" class="pvp-countdown-overlay" style="display:none;">
+    <div id="pvpCountdownSub" class="pvp-countdown-sub">⚔️ ДУЭЛЬ 1v1</div>
+    <div id="pvpCountdownNum" class="pvp-countdown-num">3</div>
+  </div>
+
+  <!-- Оверлей Газява-ТВ (Live Spectator Split-Screen, Патч 9.0) -->
+  <div id="pvpTvOverlay" class="pvp-tv-overlay" style="display:none;">
+    <div class="tv-card">
+      <div class="tv-header">
+        <div class="tv-title-group">
+          <span class="tv-live-dot" aria-hidden="true"></span>
+          <span id="tvRoomTitle" class="tv-room-title">📺 ГАЗЯВА-ТВ</span>
+          <span id="tvMetaBadge" class="tv-meta-badge">⏳ Ожидание...</span>
+        </div>
+        <div class="tv-header-right">
+          <span id="tvViewerCount" class="tv-viewer-count">👁️ 1</span>
+          <button id="tvExitBtn" class="tv-exit-btn" type="button">🚪 Выйти</button>
+        </div>
+      </div>
+      <div id="tvSplitGrid" class="tv-split-grid"></div>
+      <div class="tv-feed-box">
+        <div class="tv-feed-title">📡 ЛЕНТА СОБЫТИЙ</div>
+        <div id="tvFeedList" class="tv-feed-list"></div>
+      </div>
     </div>
   </div>
 </body>
