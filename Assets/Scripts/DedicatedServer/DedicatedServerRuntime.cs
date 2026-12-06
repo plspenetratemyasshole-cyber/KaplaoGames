@@ -20,6 +20,21 @@ namespace KaplaoGames.DedicatedServer
 
         public static DedicatedServerRuntime Instance { get; private set; }
         public static bool IsDedicatedServerActive => Instance != null && Instance.isInitializedAsDedicatedServer;
+        public static bool IsDuelServerMode { get; private set; }
+        public static DuelLaunchOptions DuelLaunchArgs { get; private set; }
+
+        public sealed class DuelLaunchOptions
+        {
+            public string matchId = string.Empty;
+            public string playerAEmail = string.Empty;
+            public string playerANickname = "Player A";
+            public string playerBEmail = string.Empty;
+            public string playerBNickname = "Player B";
+            public string matchSecret = string.Empty;
+            public string websiteUrl = string.Empty;
+            public string gameServerSecret = string.Empty;
+            public ushort port;
+        }
 
         bool isInitializedAsDedicatedServer;
         bool isShuttingDown;
@@ -53,6 +68,7 @@ namespace KaplaoGames.DedicatedServer
             isInitializedAsDedicatedServer = true;
 
             ActiveConfig = DedicatedServerConfig.LoadOrCreate();
+            ParseDuelCommandLineArgs();
 
             ApplyHeadlessSettings();
 
@@ -60,10 +76,14 @@ namespace KaplaoGames.DedicatedServer
             DedicatedServerLogBuffer.Initialize(enableConsoleMirror: mirrorConsole, enableFileLogging: true);
 
             EnsureComponent<DedicatedServerMainThreadDispatcher>();
-            EnsureComponent<DedicatedServerAutoSave>();
+            if (!IsDuelServerMode)
+                EnsureComponent<DedicatedServerAutoSave>();
             EnsureComponent<DedicatedServerEconomyService>();
             EnsureComponent<DedicatedServerTradeManager>();
-            EnsureComponent<DedicatedServerWebPanel>();
+            if (!IsDuelServerMode)
+                EnsureComponent<DedicatedServerWebPanel>();
+            if (IsDuelServerMode)
+                EnsureComponent<DedicatedServerDuelManager>();
 
             DedicatedServerLogBuffer.LogInfo(
                 $"DedicatedServerRuntime initialized (port={ActiveConfig.port}, transport={ActiveConfig.transport}, tickRate={ActiveConfig.targetTickRate}, hubOnly={ActiveConfig.hubOnlyMode}).");
@@ -83,6 +103,16 @@ namespace KaplaoGames.DedicatedServer
 #endif
 
             EnsureNetworkManagerConfigured();
+
+            if (IsDuelServerMode)
+            {
+                if (!StartDuelServer(out string duelError))
+                {
+                    DedicatedServerLogBuffer.LogError($"Failed to start Duel server: {duelError}");
+                    Application.Quit(1);
+                }
+                return;
+            }
 
             if (ActiveConfig.autoStartServer && !string.IsNullOrWhiteSpace(ActiveConfig.worldName))
             {
@@ -415,6 +445,123 @@ namespace KaplaoGames.DedicatedServer
 #else
             Application.Quit();
 #endif
+        }
+
+        void ParseDuelCommandLineArgs()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            bool hasDuelFlag = false;
+            var opts = new DuelLaunchOptions();
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                string arg = args[i];
+                if (string.Equals(arg, "-duel", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasDuelFlag = true;
+                }
+                else if (i + 1 < args.Length)
+                {
+                    string val = args[i + 1];
+                    if (string.Equals(arg, "-matchId", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.matchId = val ?? string.Empty;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-playerAEmail", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.playerAEmail = val ?? string.Empty;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-playerANickname", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.playerANickname = string.IsNullOrWhiteSpace(val) ? "Player A" : val;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-playerBEmail", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.playerBEmail = val ?? string.Empty;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-playerBNickname", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.playerBNickname = string.IsNullOrWhiteSpace(val) ? "Player B" : val;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-matchSecret", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.matchSecret = val ?? string.Empty;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-websiteUrl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.websiteUrl = PublicLevelCatalogConfig.NormalizeWebsiteUrl(val);
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-gameServerSecret", StringComparison.OrdinalIgnoreCase))
+                    {
+                        opts.gameServerSecret = val ?? string.Empty;
+                        i++;
+                    }
+                    else if (string.Equals(arg, "-port", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (ushort.TryParse(val, out ushort parsedPort) && parsedPort > 0)
+                            opts.port = parsedPort;
+                        i++;
+                    }
+                }
+            }
+
+            IsDuelServerMode = hasDuelFlag;
+            DuelLaunchArgs = hasDuelFlag ? opts : null;
+
+            if (!hasDuelFlag || ActiveConfig == null)
+                return;
+
+            if (opts.port > 0)
+                ActiveConfig.port = opts.port;
+            if (!string.IsNullOrWhiteSpace(opts.websiteUrl))
+                ActiveConfig.websiteUrl = opts.websiteUrl;
+            if (!string.IsNullOrWhiteSpace(opts.gameServerSecret))
+                ActiveConfig.gameServerSecret = opts.gameServerSecret;
+
+            ActiveConfig.webPanelEnabled = false;
+            ActiveConfig.autoSaveIntervalSeconds = 0;
+        }
+
+        public bool StartDuelServer(out string error)
+        {
+            error = null;
+            if (NetworkServer.active || NetworkClient.active)
+            {
+                error = "Server is already running.";
+                return false;
+            }
+
+            KaplaoNetworkManager manager = ResolveNetworkManager();
+            if (manager == null)
+            {
+                error = "KaplaoNetworkManager not found.";
+                return false;
+            }
+
+            NetworkTransportConfig transportConfig = manager.GetComponent<NetworkTransportConfig>();
+            if (transportConfig != null)
+            {
+                transportConfig.ConfigureTransport(
+                    ActiveConfig.transport,
+                    ActiveConfig.port,
+                    ActiveConfig.bindAddress);
+            }
+
+            manager.maxConnections = 4;
+            WorldSession.ClearActiveWorld();
+            manager.StartServer();
+            serverStartedUtc = DateTime.UtcNow;
+
+            DedicatedServerLogBuffer.LogInfo(
+                $"Duel server started on port {ActiveConfig.port} for match '{DuelLaunchArgs?.matchId}'.");
+            return true;
         }
     }
 }

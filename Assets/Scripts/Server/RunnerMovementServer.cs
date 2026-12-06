@@ -454,6 +454,15 @@ namespace KaplaoGames.Server
 
         void FixedUpdate()
         {
+            if (TryGetComponent(out NetworkPlayer duelNp) && duelNp.isDuelFrozen)
+            {
+                if (rb != null)
+                    rb.linearVelocity = Vector2.zero;
+                if (isServer)
+                    transform.position = SpawnPosition;
+                return;
+            }
+
             if (isServer)
             {
                 TryKillIfCrushedBySolidTile();

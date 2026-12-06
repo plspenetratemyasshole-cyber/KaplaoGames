@@ -1378,7 +1378,8 @@ namespace KaplaoGames.Server
                 createTool == KaplaoToolMode.Trigger ||
                 createTool == KaplaoToolMode.Particle ||
                 createTool == KaplaoToolMode.Keyframe ||
-                createTool == KaplaoToolMode.Executor)
+                createTool == KaplaoToolMode.Executor ||
+                createTool == KaplaoToolMode.DuelFinish)
                 syncedPlaceColor = input.placeColor;
 
             if (createTool == KaplaoToolMode.Select)
@@ -1476,6 +1477,9 @@ namespace KaplaoGames.Server
                     break;
                 case KaplaoToolMode.Executor:
                     TryPlaceTileOnGrid(grid, TileType.Executor, paintCell, 0f, input.placeColor);
+                    break;
+                case KaplaoToolMode.DuelFinish:
+                    TryPlaceTileOnGrid(grid, TileType.DuelFinish, paintCell, 0f, input.placeColor);
                     break;
             }
         }
@@ -3877,6 +3881,7 @@ namespace KaplaoGames.Server
                 KaplaoToolMode.Particle => (Vector2)GridMath.CellToWorld(cell),
                 KaplaoToolMode.Keyframe => (Vector2)GridMath.CellToWorld(cell),
                 KaplaoToolMode.Executor => (Vector2)GridMath.CellToWorld(cell),
+                KaplaoToolMode.DuelFinish => (Vector2)GridMath.CellToWorld(cell),
                 _ => raw
             };
         }
@@ -3893,6 +3898,7 @@ namespace KaplaoGames.Server
                                    cursorToolMode == KaplaoToolMode.Particle ||
                                    cursorToolMode == KaplaoToolMode.Keyframe ||
                                    cursorToolMode == KaplaoToolMode.Executor ||
+                                   cursorToolMode == KaplaoToolMode.DuelFinish ||
                                    cursorToolMode == KaplaoToolMode.Delete);
 
             if (!showTilePreview)
@@ -3950,6 +3956,14 @@ namespace KaplaoGames.Server
                 case KaplaoToolMode.Executor:
                     tilePreviewRenderer.sprite = executorCursorSprite != null ? executorCursorSprite : triggerCursorSprite;
                     tilePreviewRenderer.color = new Color(0.3f, 0.85f, 1f, 0.9f);
+                    tilePreviewTransform.localScale = Vector3.one * tileCursorScale;
+                    tilePreviewTransform.rotation = Quaternion.identity;
+                    tilePreviewRenderer.enabled = tilePreviewRenderer.sprite != null;
+                    break;
+
+                case KaplaoToolMode.DuelFinish:
+                    tilePreviewRenderer.sprite = triggerCursorSprite != null ? triggerCursorSprite : blockCursorSprite;
+                    tilePreviewRenderer.color = new Color(1f, 0.84f, 0.04f, 0.9f);
                     tilePreviewTransform.localScale = Vector3.one * tileCursorScale;
                     tilePreviewTransform.rotation = Quaternion.identity;
                     tilePreviewRenderer.enabled = tilePreviewRenderer.sprite != null;

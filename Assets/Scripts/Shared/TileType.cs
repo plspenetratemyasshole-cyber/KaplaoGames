@@ -8,6 +8,7 @@ namespace KaplaoGames.Shared
         Trigger = 3,
         Particle = 4,
         Keyframe = 5,
-        Executor = 6
+        Executor = 6,
+        DuelFinish = 7
     }
 }

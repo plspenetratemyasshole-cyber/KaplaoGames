@@ -64,6 +64,11 @@ namespace KaplaoGames.Network
         /// <summary>Server-only auth token for verifying player privileges in real-time.</summary>
         public string serverAuthToken = string.Empty;
 
+        [SyncVar]
+        public bool isDuelFrozen;
+
+        System.Text.StringBuilder pendingDuelCatalogBuilder;
+
         public event Action<string> DisplayNameChanged;
         public event Action<PlayerRole> RoleChanged;
         public event Action<string> AccountEmailChanged;
@@ -560,6 +565,62 @@ namespace KaplaoGames.Network
             pendingTradeOpenBuilders.Clear();
             pendingTradeOpenExpectedLengths.Clear();
             KaplaoGames.UI.KaplaoTradeUi.HandleClosed(reason);
+        }
+
+        [Command]
+        public void CmdDuelPickMap(string mapId)
+        {
+            DedicatedServerDuelManager.Instance?.ServerHandlePickMap(this, mapId);
+        }
+
+        [Command]
+        public void CmdDuelMapLoaded(int roundNumber)
+        {
+            DedicatedServerDuelManager.Instance?.ServerHandleClientMapLoaded(this, roundNumber);
+        }
+
+        [TargetRpc]
+        public void TargetDuelCatalog(NetworkConnectionToClient target, string catalogJson)
+        {
+            pendingDuelCatalogBuilder = null;
+            KaplaoDuelClientEvents.NotifyCatalogReceived(catalogJson);
+        }
+
+        [TargetRpc]
+        public void TargetDuelCatalogBegin(NetworkConnectionToClient target)
+        {
+            pendingDuelCatalogBuilder = new System.Text.StringBuilder();
+        }
+
+        [TargetRpc]
+        public void TargetDuelCatalogChunk(NetworkConnectionToClient target, string chunk)
+        {
+            if (pendingDuelCatalogBuilder == null)
+                pendingDuelCatalogBuilder = new System.Text.StringBuilder();
+            if (!string.IsNullOrEmpty(chunk))
+                pendingDuelCatalogBuilder.Append(chunk);
+        }
+
+        [TargetRpc]
+        public void TargetDuelCatalogFinish(NetworkConnectionToClient target)
+        {
+            if (pendingDuelCatalogBuilder == null)
+                return;
+            string fullJson = pendingDuelCatalogBuilder.ToString();
+            pendingDuelCatalogBuilder = null;
+            KaplaoDuelClientEvents.NotifyCatalogReceived(fullJson);
+        }
+
+        [TargetRpc]
+        public void TargetDuelStateUpdated(NetworkConnectionToClient target, string stateJson)
+        {
+            KaplaoDuelClientEvents.NotifyStateUpdated(stateJson);
+        }
+
+        [TargetRpc]
+        public void TargetDuelFeedback(NetworkConnectionToClient target, bool isError, string message)
+        {
+            KaplaoDuelClientEvents.NotifyFeedback(isError, message);
         }
 
         void OnRoleChanged(PlayerRole oldRole, PlayerRole newRole)

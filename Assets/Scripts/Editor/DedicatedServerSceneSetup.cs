@@ -45,6 +45,7 @@ namespace KaplaoGames.Editor
 
             GameObject runtimeObject = new GameObject("DedicatedServerRuntime");
             runtimeObject.AddComponent<DedicatedServerRuntime>();
+            runtimeObject.AddComponent<DedicatedServerDuelManager>();
             runtimeObject.AddComponent<DedicatedServerMainThreadDispatcher>();
             runtimeObject.AddComponent<DedicatedServerAutoSave>();
             runtimeObject.AddComponent<DedicatedServerWebPanel>();

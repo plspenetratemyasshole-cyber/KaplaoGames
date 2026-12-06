@@ -263,6 +263,7 @@ namespace KaplaoGames.Server
                 TileType.Particle => particlePrefab,
                 TileType.Keyframe => keyframePrefab != null ? keyframePrefab : triggerPrefab,
                 TileType.Executor => executorPrefab != null ? executorPrefab : triggerPrefab,
+                TileType.DuelFinish => triggerPrefab != null ? triggerPrefab : blockPrefab,
                 _ => null
             };
             if (prefab == null)

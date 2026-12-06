@@ -473,9 +473,19 @@ namespace KaplaoGames.Network
 
                 Debug.Log(
                     $"[KaplaoNetworkManager] Background verify {verifiedEmail}: valid=True admin={verifiedAdmin} permission={verifiedPermission} preset={verifiedPreset} skins={verifyResult.OwnedSkinIds?.Length ?? 0}");
+
+                if (DedicatedServerRuntime.IsDuelServerMode)
+                    DedicatedServerDuelManager.Instance?.ServerOnPlayerVerified(conn, currentPlayer);
             }
             else
             {
+                if (DedicatedServerRuntime.IsDuelServerMode)
+                {
+                    Debug.LogWarning($"[KaplaoNetworkManager] Duel server disconnecting unverified player connId={conn.connectionId}");
+                    conn.Disconnect();
+                    yield break;
+                }
+
                 currentPlayer.isVerifyingAccount = false;
                 currentPlayer.isAdmin = localDedicatedAdmin;
                 currentPlayer.playerPermission = localDedicatedAdmin ? "admin" : "none";
@@ -536,7 +546,7 @@ namespace KaplaoGames.Network
                 return null;
             }
 
-            bool isKaplao = ShouldSpawnAsKaplao(conn);
+            bool isKaplao = !DedicatedServerRuntime.IsDuelServerMode && ShouldSpawnAsKaplao(conn);
             GameObject prefab = isKaplao ? kaplaoPrefab : runnerPrefab;
 
             if (prefab == null)
@@ -897,6 +907,7 @@ namespace KaplaoGames.Network
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
             DedicatedServerTradeManager.Instance?.ServerHandleDisconnect(conn);
+            DedicatedServerDuelManager.Instance?.ServerOnPlayerDisconnected(conn);
 
             if (IsDedicatedServerMode && conn != null)
             {
@@ -949,6 +960,7 @@ namespace KaplaoGames.Network
 
         public override void OnStopClient()
         {
+            KaplaoDuelClientEvents.Reset();
             isSinglePlayerHostSession = false;
             networkDiscovery?.StopDiscovery();
             WorldSession.Clear();

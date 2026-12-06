@@ -1530,6 +1530,8 @@ namespace KaplaoGames.Server
                                     DedicatedServerRuntime.Instance.ActiveConfig != null &&
                                     DedicatedServerRuntime.Instance.ActiveConfig.hubOnlyMode;
             isBrowsePlaySession = WorldSession.IsBrowsePlaySession || dedicatedHubOnly;
+            if (DedicatedServerRuntime.IsDuelServerMode)
+                runnersCanInteract = false;
         }
 
         public override void OnStartClient()

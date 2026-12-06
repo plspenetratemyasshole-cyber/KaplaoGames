@@ -40,7 +40,8 @@ namespace KaplaoGames.Client
             if (!isLocalPlayer)
                 return;
 
-            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen ||
+                (TryGetComponent(out NetworkPlayer duelNp) && duelNp.isDuelFrozen))
             {
                 jumpPressed = false;
                 return;

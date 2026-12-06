@@ -12,6 +12,7 @@ namespace KaplaoGames.Shared
         Gun = 7,
         Particle = 8,
         Keyframe = 9,
-        Executor = 10
+        Executor = 10,
+        DuelFinish = 11
     }
 }

@@ -115,6 +115,7 @@ namespace KaplaoGames.Server
         public bool IsParticle => syncedTileType == TileType.Particle;
         public bool IsKeyframe => syncedTileType == TileType.Keyframe;
         public bool IsExecutor => syncedTileType == TileType.Executor;
+        public bool IsDuelFinish => syncedTileType == TileType.DuelFinish;
         public float Transparency => syncedTransparency;
         public bool IsInvisible => syncedTransparency <= 0f;
         public int EditorLayer => syncedEditorLayer;
@@ -945,8 +946,8 @@ namespace KaplaoGames.Server
             bool collidersEnabled = !syncedNoHitbox;
             if ((IsKeyframe || IsExecutor) && !IsLocalKaplaoCreateMode())
                 collidersEnabled = false;
-            // Spikes must be triggers: solid spike colliders let runners stand/jump off the tip.
-            bool forceTrigger = IsTrigger || IsParticle || IsSpike;
+            // Spikes and duel finish gates must be triggers so runners don't collide/stand on them.
+            bool forceTrigger = IsTrigger || IsParticle || IsSpike || IsDuelFinish;
             for (int i = 0; i < tileColliders.Length; i++)
             {
                 Collider2D collider = tileColliders[i];
@@ -1030,8 +1031,43 @@ namespace KaplaoGames.Server
                 selectionOutline.sprite = sprite;
         }
 
+        static Sprite cachedDuelFinishSprite;
+
+        static Sprite GetOrCreateDuelFinishSprite()
+        {
+            if (cachedDuelFinishSprite != null)
+                return cachedDuelFinishSprite;
+
+            const int size = 32;
+            const int cell = 8;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            Color32 yellow = new Color32(255, 214, 10, 255);
+            Color32 black = new Color32(20, 20, 24, 255);
+            Color32[] pixels = new Color32[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    bool isYellow = ((x / cell) + (y / cell)) % 2 == 0;
+                    pixels[y * size + x] = isYellow ? yellow : black;
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            cachedDuelFinishSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            return cachedDuelFinishSprite;
+        }
+
         Sprite ResolveSprite(string textureId)
         {
+            if (IsDuelFinish && string.IsNullOrEmpty(textureId))
+                return GetOrCreateDuelFinishSprite();
+
             if (!string.IsNullOrEmpty(textureId) &&
                 RuntimeBlockTextureRegistry.TryGetSprite(textureId, out Sprite runtimeSprite))
             {
@@ -1287,7 +1323,19 @@ namespace KaplaoGames.Server
             return label;
         }
 
-        void OnTriggerEnter2D(Collider2D other) => TryKillRunner(other);
+        void OnTriggerEnter2D(Collider2D other)
+        {
+            if (NetworkServer.active && IsDuelFinish && !syncedNoHitbox)
+            {
+                if (other.TryGetComponent(out NetworkPlayer networkPlayer) &&
+                    networkPlayer.role == PlayerRole.Runner)
+                {
+                    DedicatedServer.DedicatedServerDuelManager.Instance?.ServerNotifyRunnerReachedFinish(networkPlayer);
+                }
+                return;
+            }
+            TryKillRunner(other);
+        }
 
         void OnTriggerStay2D(Collider2D other) => TryKillRunner(other);
 
@@ -1404,7 +1452,7 @@ namespace KaplaoGames.Server
                 tileColliders = GetComponents<Collider2D>();
 
             bool collidersEnabled = !noHitbox;
-            bool forceTrigger = IsTrigger || IsParticle || IsSpike;
+            bool forceTrigger = IsTrigger || IsParticle || IsSpike || IsDuelFinish;
             for (int i = 0; i < tileColliders.Length; i++)
             {
                 Collider2D collider = tileColliders[i];
