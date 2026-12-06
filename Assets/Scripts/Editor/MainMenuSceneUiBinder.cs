@@ -200,7 +200,51 @@ namespace KaplaoGames.Editor
             }
 
             EnsureShopLocalizedLabels(root, scene);
+            EnsureDuelLobbyWired(canvas, root, scene, report);
             Debug.Log(report.ToString());
+        }
+
+        static void EnsureDuelLobbyWired(Canvas canvas, Transform root, Scene scene, System.Text.StringBuilder report)
+        {
+            if (canvas == null || root == null)
+                return;
+
+            Transform group = root.Find("MainPanel/MainMenuButtonsGroup") ?? root.Find("MainPanel");
+            Button duelsBtn = SceneUiBinderUtility.GetComponentOnPath<Button>(root, "MainPanel/MainMenuButtonsGroup/DuelsButton") ??
+                              SceneUiBinderUtility.GetComponentOnPath<Button>(root, "MainPanel/DuelsButton");
+
+            if (duelsBtn == null && group != null)
+            {
+                Transform shopT = group.Find("ShopButton");
+                if (shopT != null)
+                {
+                    GameObject clone = Object.Instantiate(shopT.gameObject, group);
+                    clone.name = "DuelsButton";
+                    clone.transform.SetSiblingIndex(shopT.GetSiblingIndex() + 1);
+                    duelsBtn = clone.GetComponent<Button>();
+                    var tmp = clone.GetComponentInChildren<TextMeshProUGUI>(true);
+                    if (tmp != null)
+                        tmp.text = "Duels";
+                    SceneUiBinderUtility.MarkDirty(clone, scene);
+                }
+            }
+
+            KaplaoDuelLobbyUi duelUi = canvas.GetComponentInChildren<KaplaoDuelLobbyUi>(true);
+            if (duelUi == null)
+            {
+                duelUi = canvas.gameObject.AddComponent<KaplaoDuelLobbyUi>();
+                SceneUiBinderUtility.MarkDirty(duelUi, scene);
+            }
+
+            if (duelsBtn != null)
+            {
+                SerializedObject duelSer = new SerializedObject(duelUi);
+                SceneUiBinderUtility.SetObject(duelSer, "duelsButton", duelsBtn, report, "KaplaoDuelLobbyUi/duelsButton");
+                duelSer.ApplyModifiedPropertiesWithoutUndo();
+                SceneUiBinderUtility.MarkDirty(duelUi, scene);
+
+                BindLocalizedText(duelsBtn.transform.Find("Text"), "Duels", scene);
+            }
         }
 
         public static void EnsureShopLocalizedLabels(Transform root, Scene scene)

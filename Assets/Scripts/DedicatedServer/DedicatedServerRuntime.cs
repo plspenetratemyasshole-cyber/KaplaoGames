@@ -526,7 +526,6 @@ namespace KaplaoGames.DedicatedServer
                 ActiveConfig.gameServerSecret = opts.gameServerSecret;
 
             ActiveConfig.webPanelEnabled = false;
-            ActiveConfig.autoSaveIntervalSeconds = 0;
         }
 
         public bool StartDuelServer(out string error)
@@ -545,17 +544,8 @@ namespace KaplaoGames.DedicatedServer
                 return false;
             }
 
-            NetworkTransportConfig transportConfig = manager.GetComponent<NetworkTransportConfig>();
-            if (transportConfig != null)
-            {
-                transportConfig.ConfigureTransport(
-                    ActiveConfig.transport,
-                    ActiveConfig.port,
-                    ActiveConfig.bindAddress);
-            }
-
             manager.maxConnections = 4;
-            WorldSession.ClearActiveWorld();
+            WorldSession.Clear();
             manager.StartServer();
             serverStartedUtc = DateTime.UtcNow;
 

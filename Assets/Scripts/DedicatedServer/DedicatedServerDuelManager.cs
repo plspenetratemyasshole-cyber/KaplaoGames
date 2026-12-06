@@ -510,8 +510,9 @@ namespace KaplaoGames.DedicatedServer
         void TeleportRunnersToSpawn()
         {
             Vector3 spawnPos = Vector3.zero;
-            if (LevelGridServer.Instance != null)
-                spawnPos = LevelGridServer.Instance.WorldSpawn;
+            var startPos = FindFirstObjectByType<NetworkStartPosition>();
+            if (startPos != null)
+                spawnPos = startPos.transform.position;
 
             TeleportRunner(playerA, spawnPos);
             TeleportRunner(playerB, spawnPos);
