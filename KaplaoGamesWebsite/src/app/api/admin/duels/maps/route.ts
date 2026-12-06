@@ -56,6 +56,9 @@ export async function POST(request: Request) {
       description?: string;
       rank?: string;
       isActive?: boolean;
+      payloadType?: "json" | "zip";
+      archiveKey?: string | null;
+      hasFinishTile?: boolean;
       levelJson?: string;
       sourceLevelId?: string | null;
     };
@@ -65,6 +68,9 @@ export async function POST(request: Request) {
       description: body.description,
       rank: body.rank,
       isActive: body.isActive ?? true,
+      payloadType: body.payloadType === "zip" ? "zip" : "json",
+      archiveKey: body.archiveKey ?? null,
+      hasFinishTile: body.hasFinishTile,
       levelJson: String(body.levelJson ?? ""),
       sourceLevelId: body.sourceLevelId ?? null,
       createdBy: session.email,

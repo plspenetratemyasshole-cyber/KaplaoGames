@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using KaplaoGames.Network;
 using KaplaoGames.Server;
@@ -435,6 +437,8 @@ namespace KaplaoGames.DedicatedServer
             // Loser picks the next round's map
             pickerIsA = !winnerIsA;
 
+            LevelSessionServer.Instance?.ServerStopScript();
+
             currentPhase = DuelPhase.RoundEnd;
             phaseTimer = RoundEndDuration;
             BroadcastState();
@@ -450,6 +454,7 @@ namespace KaplaoGames.DedicatedServer
 
         void BeginLoadingMap(KaplaoDuelMapEntry map)
         {
+            LevelSessionServer.Instance?.ServerStopScript();
             currentPhase = DuelPhase.LoadingMap;
             phaseTimer = LoadingMapTimeout;
             currentMapId = map.id;
@@ -468,13 +473,28 @@ namespace KaplaoGames.DedicatedServer
             StartCoroutine(DownloadAndLoadMapRoutine(map));
         }
 
+        static string ComputeDeterministicCacheKey(string mapId, string updatedAt)
+        {
+            string raw = string.IsNullOrEmpty(updatedAt) ? (mapId ?? "map") : $"{mapId}_{updatedAt}";
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(raw));
+                var sb = new StringBuilder(16);
+                for (int i = 0; i < 8; i++)
+                    sb.Append(hash[i].ToString("X2"));
+                return sb.ToString();
+            }
+        }
+
         IEnumerator DownloadAndLoadMapRoutine(KaplaoDuelMapEntry map)
         {
-            string cacheKey = string.IsNullOrEmpty(map.updatedAt)
-                ? map.id
-                : $"{map.id}_{map.updatedAt.GetHashCode():X8}";
+            string cacheKey = ComputeDeterministicCacheKey(map.id, map.updatedAt);
+            string cacheDir = Path.Combine(Application.persistentDataPath, "DuelMapCache");
+            string zipCachePath = Path.Combine(cacheDir, $"{cacheKey}.zip");
             string mapJson = TryReadCachedMap(cacheKey);
-            if (string.IsNullOrEmpty(mapJson))
+            byte[] zipBytes = File.Exists(zipCachePath) ? File.ReadAllBytes(zipCachePath) : null;
+
+            if (zipBytes == null && string.IsNullOrEmpty(mapJson))
             {
                 string url = $"{GetWebsiteUrl()}/api/game/duels/maps/{UnityWebRequest.EscapeURL(map.id)}";
                 string secret = GetGameServerSecret();
@@ -489,9 +509,43 @@ namespace KaplaoGames.DedicatedServer
                     if (req.result == UnityWebRequest.Result.Success && req.downloadHandler != null)
                     {
                         string rawBody = req.downloadHandler.text;
-                        mapJson = UnwrapLevelJson(rawBody);
-                        if (!string.IsNullOrEmpty(mapJson))
-                            TryWriteCachedMap(cacheKey, mapJson);
+                        string payloadType = "json";
+                        string downloadUrl = null;
+                        try
+                        {
+                            var obj = Newtonsoft.Json.Linq.JObject.Parse(rawBody);
+                            payloadType = obj["payloadType"]?.ToString() ?? "json";
+                            downloadUrl = obj["downloadUrl"]?.ToString();
+                        }
+                        catch { }
+
+                        if (payloadType == "zip" && !string.IsNullOrEmpty(downloadUrl))
+                        {
+                            using (UnityWebRequest zipReq = UnityWebRequest.Get(downloadUrl))
+                            {
+                                zipReq.timeout = 60;
+                                yield return zipReq.SendWebRequest();
+                                if (zipReq.result == UnityWebRequest.Result.Success && zipReq.downloadHandler != null)
+                                {
+                                    zipBytes = zipReq.downloadHandler.data;
+                                    if (zipBytes != null && zipBytes.Length > 0)
+                                    {
+                                        Directory.CreateDirectory(cacheDir);
+                                        File.WriteAllBytes(zipCachePath, zipBytes);
+                                    }
+                                }
+                                else
+                                {
+                                    DedicatedServerLogBuffer.LogError($"[DuelManager] Failed to download zip for '{map.id}': {zipReq.error}");
+                                }
+                            }
+                        }
+                        else
+                        {
+                            mapJson = UnwrapLevelJson(rawBody);
+                            if (!string.IsNullOrEmpty(mapJson))
+                                TryWriteCachedMap(cacheKey, mapJson);
+                        }
                     }
                     else
                     {
@@ -501,10 +555,82 @@ namespace KaplaoGames.DedicatedServer
             }
 
             bool loadedOk = false;
-            if (!string.IsNullOrEmpty(mapJson))
+            if (zipBytes != null && zipBytes.Length > 0)
+            {
+                string duelWorldName = $"duel_{cacheKey}";
+                string worldDir = WorldSaveService.GetBrowsePlayWorldDirectory(duelWorldName);
+                try
+                {
+                    if (Directory.Exists(worldDir))
+                        Directory.Delete(worldDir, true);
+                    Directory.CreateDirectory(worldDir);
+
+                    string fullRoot = Path.GetFullPath(worldDir);
+                    using (var ms = new MemoryStream(zipBytes))
+                    using (var archive = new ZipArchive(ms, ZipArchiveMode.Read))
+                    {
+                        foreach (var entry in archive.Entries)
+                        {
+                            if (string.IsNullOrEmpty(entry.Name))
+                                continue;
+                            string destPath = Path.GetFullPath(Path.Combine(fullRoot, entry.FullName));
+                            if (!destPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                                continue;
+                            Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+                            entry.ExtractToFile(destPath, true);
+                        }
+                    }
+
+                    WorldSession.SelectBrowsePlayWorld(duelWorldName);
+                    WorldCustomTextureService.ClearRuntime();
+                    WorldCustomSoundService.ClearRuntime();
+                    WorldScriptProjectService.ClearRuntime();
+
+                    if (WorldSaveService.TryLoadWorld(duelWorldName, out LevelData data, out string loadErr) &&
+                        data != null &&
+                        LevelGridServer.Instance != null)
+                    {
+                        WorldCustomTextureService.LoadActiveWorldIntoRegistry();
+                        WorldScriptProjectService.TryEnsureProjectForWorld(duelWorldName, data.script, out _);
+                        data.script = WorldScriptProjectService.GetEntryScriptContent();
+                        LevelGridServer.Instance.ImportLevelData(data);
+                        loadedOk = true;
+                    }
+                    else
+                    {
+                        DedicatedServerLogBuffer.LogError($"[DuelManager] TryLoadWorld failed for '{duelWorldName}': {loadErr}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DedicatedServerLogBuffer.LogError($"[DuelManager] Failed to extract/load zip map '{map.id}': {ex.Message}");
+                }
+
+                if (loadedOk)
+                {
+                    yield return null;
+                    var session = LevelSessionServer.Instance;
+                    if (session != null)
+                    {
+                        string entryScript = WorldScriptProjectService.GetEntryScriptContent() ?? string.Empty;
+                        session.ServerSetLevelScript(entryScript);
+                        session.ServerNotifyLevelScriptLoaded();
+                        session.ServerBroadcastScriptProject();
+                        if (playerA?.connectionToClient != null)
+                            session.ServerSyncAllCustomTexturesToConnection(playerA.connectionToClient);
+                        if (playerB?.connectionToClient != null)
+                            session.ServerSyncAllCustomTexturesToConnection(playerB.connectionToClient);
+                    }
+                }
+            }
+            else if (!string.IsNullOrEmpty(mapJson))
             {
                 try
                 {
+                    WorldCustomTextureService.ClearRuntime();
+                    WorldCustomSoundService.ClearRuntime();
+                    WorldScriptProjectService.ClearRuntime();
+
                     LevelData data = JsonConvert.DeserializeObject<LevelData>(mapJson);
                     if (data != null && LevelGridServer.Instance != null)
                     {
@@ -515,6 +641,18 @@ namespace KaplaoGames.DedicatedServer
                 catch (Exception ex)
                 {
                     DedicatedServerLogBuffer.LogError($"[DuelManager] Failed to import level data for '{map.id}': {ex.Message}");
+                }
+
+                if (loadedOk)
+                {
+                    yield return null;
+                    var session = LevelSessionServer.Instance;
+                    if (session != null)
+                    {
+                        string script = LevelGridServer.Instance != null ? (session.LevelScript ?? string.Empty) : string.Empty;
+                        session.ServerSetLevelScript(script);
+                        session.ServerNotifyLevelScriptLoaded();
+                    }
                 }
             }
 
@@ -594,6 +732,18 @@ namespace KaplaoGames.DedicatedServer
             phaseTimer = RacingSafetyTimeout;
             raceStartTime = Time.unscaledTime;
             SetPlayersFrozen(false);
+
+            LevelSessionServer session = LevelSessionServer.Instance;
+            if (session != null)
+            {
+                string script = session.LevelScript ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(script))
+                {
+                    if (!session.ServerTryStartScript(script, out string scriptErr))
+                        DedicatedServerLogBuffer.LogWarn($"[DuelManager] Level script did not start: {scriptErr}");
+                }
+            }
+
             BroadcastState();
         }
 
@@ -602,6 +752,7 @@ namespace KaplaoGames.DedicatedServer
             if (currentPhase == DuelPhase.MatchEnd)
                 return;
 
+            LevelSessionServer.Instance?.ServerStopScript();
             currentPhase = DuelPhase.MatchEnd;
             finishReason = reason;
             SetPlayersFrozen(true);
@@ -665,6 +816,7 @@ namespace KaplaoGames.DedicatedServer
 
         IEnumerator CancelAndQuitRoutine(string reason, int exitCode)
         {
+            LevelSessionServer.Instance?.ServerStopScript();
             isQuitting = true;
             yield return StartCoroutine(PostMatchCancelRoutine(reason));
             QuitServer(exitCode);

@@ -211,6 +211,11 @@ namespace KaplaoGames.Client
                 toolMode = KaplaoToolMode.Select;
         }
 
+        public void SetToolMode(KaplaoToolMode mode)
+        {
+            toolMode = mode;
+        }
+
         void Update()
         {
             if (!isLocalPlayer)

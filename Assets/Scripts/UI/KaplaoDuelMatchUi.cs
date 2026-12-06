@@ -178,15 +178,31 @@ namespace KaplaoGames.UI
                 return;
             editorHudHidden = true;
 
-            if (rootCanvas == null)
-                return;
+            var createUi = FindFirstObjectByType<KaplaoGames.Client.KaplaoCreateModeUi>(FindObjectsInactive.Include);
+            if (createUi != null)
+                createUi.gameObject.SetActive(false);
 
-            string[] namesToHide = { "ModeSwitcher", "TopModeSwitcher", "EditorHud", "EditorPanel", "CreateButton", "CodeButton", "UsualButton" };
-            for (int i = 0; i < namesToHide.Length; i++)
+            var codeUi = FindFirstObjectByType<KaplaoGames.Client.KaplaoCodeModeUi>(FindObjectsInactive.Include);
+            if (codeUi != null)
+                codeUi.gameObject.SetActive(false);
+
+            if (rootCanvas != null)
             {
-                Transform t = rootCanvas.transform.Find(namesToHide[i]);
-                if (t != null)
-                    t.gameObject.SetActive(false);
+                string[] namesToHide = { "ModeSwitcher", "TopModeSwitcher", "EditorHud", "EditorPanel", "CreateButton", "CodeButton", "UsualButton" };
+                Transform[] allChildren = rootCanvas.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < allChildren.Length; i++)
+                {
+                    Transform t = allChildren[i];
+                    if (t == null) continue;
+                    for (int j = 0; j < namesToHide.Length; j++)
+                    {
+                        if (string.Equals(t.name, namesToHide[j], StringComparison.Ordinal))
+                        {
+                            t.gameObject.SetActive(false);
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -446,9 +462,21 @@ namespace KaplaoGames.UI
             for (int i = 0; i < rankFilterButtons.Count; i++)
             {
                 bool active = string.Equals(rankFilters[i], selectedRankFilter, StringComparison.OrdinalIgnoreCase);
-                var img = rankFilterButtons[i].GetComponent<Image>();
-                if (img != null)
-                    img.color = active ? KaplaoUiTheme.TokenAccentPrimary : KaplaoUiTheme.TokenAccentSecondary;
+                Button btn = rankFilterButtons[i];
+                if (btn != null)
+                {
+                    var img = btn.GetComponent<Image>();
+                    if (img != null)
+                        img.color = Color.white;
+
+                    Color baseCol = active ? KaplaoUiTheme.TokenAccentPrimary : KaplaoUiTheme.TokenAccentSecondary;
+                    ColorBlock cb = btn.colors;
+                    cb.normalColor = baseCol;
+                    cb.highlightedColor = active ? KaplaoUiTheme.TokenAccentPrimary : KaplaoUiTheme.TokenButtonHover;
+                    cb.pressedColor = active ? KaplaoUiTheme.TokenAccentPrimary : KaplaoUiTheme.TokenButtonPressed;
+                    cb.selectedColor = baseCol;
+                    btn.colors = cb;
+                }
                 if (rankFilterTexts[i] != null)
                     rankFilterTexts[i].color = active ? KaplaoUiTheme.TokenTextOnAccent : KaplaoUiTheme.TokenTextPrimary;
             }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildZipBlob } from "@/lib/browser-zip";
 import {
   Alert,
   Button,
@@ -67,8 +69,14 @@ export function DuelsTab({ token }: { token: string }) {
   const [rank, setRank] = useState<DuelRank>("C");
   const [isActive, setIsActive] = useState(true);
   const [levelJson, setLevelJson] = useState("");
+  const [zipBlob, setZipBlob] = useState<Blob | null>(null);
+  const [hasFinishTile, setHasFinishTile] = useState(true);
   const [fileName, setFileName] = useState("");
+  const [uploadStatus, setUploadStatus] = useState("");
   const [uploading, setUploading] = useState(false);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
   const authHeaders = useMemo(
     () => (token ? { Authorization: `Bearer ${token}` } : undefined),
@@ -102,15 +110,89 @@ export function DuelsTab({ token }: { token: string }) {
     void loadData();
   }, [loadData]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const checkJsonHasFinish = (jsonText: string): boolean => {
+    const lower = jsonText.toLowerCase();
+    return (
+      lower.includes("duelfinish") ||
+      lower.includes("duel_finish") ||
+      lower.includes("\"finish\"") ||
+      /"type"\s*:\s*7\b/.test(lower)
+    );
+  };
+
+  const handleJsonFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setZipBlob(null);
     setFileName(file.name);
     if (!title.trim()) {
       setTitle(file.name.replace(/\.(json|kaplao)$/i, ""));
     }
     const text = await file.text();
     setLevelJson(text);
+    setHasFinishTile(checkJsonHasFinish(text));
+  };
+
+  const handleZipFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLevelJson("");
+    setZipBlob(file);
+    setHasFinishTile(true);
+    setFileName(`${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+    if (!title.trim()) {
+      setTitle(file.name.replace(/\.zip$/i, ""));
+    }
+  };
+
+  const handleFolderChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    setLevelJson("");
+    setUploadStatus("Упаковка папки мира...");
+    try {
+      const entries: { path: string; data: Uint8Array; lastModified?: Date }[] = [];
+      let detectedFolderName = "";
+      let foundFinish = false;
+
+      for (const file of files) {
+        const rel = (file.webkitRelativePath || file.name).replace(/\\/g, "/");
+        const slashIdx = rel.indexOf("/");
+        if (!detectedFolderName && slashIdx > 0) {
+          detectedFolderName = rel.slice(0, slashIdx);
+        }
+        const strippedPath = slashIdx >= 0 ? rel.slice(slashIdx + 1) : rel;
+        if (!strippedPath) continue;
+
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (strippedPath.toLowerCase() === "level.json") {
+          const text = new TextDecoder().decode(buf);
+          foundFinish = checkJsonHasFinish(text);
+        }
+        entries.push({
+          path: strippedPath,
+          data: buf,
+          lastModified: new Date(file.lastModified),
+        });
+      }
+
+      if (!entries.some((entry) => entry.path.toLowerCase() === "level.json")) {
+        message.warning("В выбранной папке не найден level.json!");
+      }
+
+      const blob = buildZipBlob(entries);
+      setZipBlob(blob);
+      setHasFinishTile(foundFinish);
+      setFileName(
+        `${detectedFolderName || "WorldFolder"} (${entries.length} файлов, ${(blob.size / 1024).toFixed(1)} KB)`
+      );
+      if (!title.trim() && detectedFolderName) {
+        setTitle(detectedFolderName);
+      }
+    } finally {
+      setUploadStatus("");
+    }
   };
 
   const handleUpload = async () => {
@@ -118,46 +200,97 @@ export function DuelsTab({ token }: { token: string }) {
       message.warning("Введите название карты.");
       return;
     }
-    if (!levelJson.trim()) {
-      message.warning("Выберите файл уровня (.json / .kaplao).");
+    if (!zipBlob && !levelJson.trim()) {
+      message.warning("Выберите папку мира, .zip архив или файл уровня (.json / .kaplao).");
       return;
     }
     setUploading(true);
     try {
-      const res = await fetch("/api/admin/duels/maps", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(authHeaders ?? {}),
-        },
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim(),
-          rank,
-          isActive,
-          levelJson,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Upload failed.");
-      }
-      if (data.hasFinishTile === false) {
-        message.warning(
-          "Карта загружена, но в JSON не найден тайл DuelFinish / finish!"
-        );
+      if (zipBlob) {
+        setUploadStatus("Получение ссылки S3...");
+        const urlRes = await fetch("/api/admin/duels/maps/upload-url", {
+          method: "POST",
+          headers: { ...(authHeaders ?? {}) },
+        });
+        const urlData = await urlRes.json();
+        if (!urlRes.ok || !urlData.ok || !urlData.uploadUrl || !urlData.archiveKey) {
+          throw new Error(urlData.error || "Failed to get S3 upload URL.");
+        }
+
+        setUploadStatus("Загрузка архива в S3...");
+        const putRes = await fetch(urlData.uploadUrl as string, {
+          method: "PUT",
+          headers: { "Content-Type": "application/zip" },
+          body: zipBlob,
+        });
+        if (!putRes.ok) {
+          throw new Error(`S3 upload failed (${putRes.status}).`);
+        }
+
+        setUploadStatus("Сохранение карты...");
+        const res = await fetch("/api/admin/duels/maps", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authHeaders ?? {}),
+          },
+          body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+            rank,
+            isActive,
+            payloadType: "zip",
+            archiveKey: urlData.archiveKey,
+            hasFinishTile,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Upload failed.");
+        }
+        if (data.hasFinishTile === false) {
+          message.warning("Карта загружена, но в level.json не найден тайл DuelFinish!");
+        } else {
+          message.success("Папка мира дуэли успешно загружена.");
+        }
       } else {
-        message.success("Карта дуэли успешно загружена.");
+        setUploadStatus("Сохранение JSON карты...");
+        const res = await fetch("/api/admin/duels/maps", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authHeaders ?? {}),
+          },
+          body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+            rank,
+            isActive,
+            payloadType: "json",
+            levelJson,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Upload failed.");
+        }
+        if (data.hasFinishTile === false) {
+          message.warning("Карта загружена, но в JSON не найден тайл DuelFinish / finish!");
+        } else {
+          message.success("Карта дуэли успешно загружена.");
+        }
       }
       setTitle("");
       setDescription("");
       setLevelJson("");
+      setZipBlob(null);
       setFileName("");
       await loadData();
     } catch (err) {
       message.error(err instanceof Error ? err.message : "Failed to upload map.");
     } finally {
       setUploading(false);
+      setUploadStatus("");
     }
   };
 
@@ -354,11 +487,39 @@ export function DuelsTab({ token }: { token: string }) {
         <Space direction="vertical" style={{ width: "100%" }} size="middle">
           <Space wrap>
             <input
+              ref={folderInputRef}
+              type="file"
+              // @ts-expect-error webkitdirectory is a standard browser directory picker attribute
+              webkitdirectory=""
+              multiple
+              style={{ display: "none" }}
+              onChange={handleFolderChange}
+            />
+            <input
+              ref={zipInputRef}
+              type="file"
+              accept=".zip"
+              style={{ display: "none" }}
+              onChange={handleZipFileChange}
+            />
+            <input
+              ref={jsonInputRef}
               type="file"
               accept=".json,.kaplao"
-              onChange={handleFileChange}
+              style={{ display: "none" }}
+              onChange={handleJsonFileChange}
             />
+            <Button onClick={() => folderInputRef.current?.click()}>
+              Выбрать папку мира
+            </Button>
+            <Button onClick={() => zipInputRef.current?.click()}>
+              Выбрать .zip архив
+            </Button>
+            <Button onClick={() => jsonInputRef.current?.click()}>
+              Выбрать .json
+            </Button>
             {fileName ? <Tag color="blue">{fileName}</Tag> : null}
+            {uploadStatus ? <Tag color="processing">{uploadStatus}</Tag> : null}
           </Space>
           <Space wrap style={{ width: "100%" }}>
             <Input

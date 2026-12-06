@@ -39,6 +39,7 @@ namespace KaplaoGames.Client
         [SerializeField] Button unlinkButton;
         [SerializeField] Button deselectButton;
         [SerializeField] Button deleteSelectionButton;
+        [SerializeField] Button duelFinishButton;
 
         [Header("Set group panel")]
         [SerializeField] GameObject setGroupPanelRoot;
@@ -277,6 +278,7 @@ namespace KaplaoGames.Client
             if (deselectButton != null) deselectButton.onClick.AddListener(DeselectSelection);
             if (createSettingsButton != null) createSettingsButton.onClick.AddListener(ToggleCreateSettingsPanel);
             if (deleteSelectionButton != null) deleteSelectionButton.onClick.AddListener(DeleteSelection);
+            EnsureDuelFinishToolbarButton();
             if (nextFreeGroupButton != null) nextFreeGroupButton.onClick.AddListener(OnNextFreeGroupClicked);
             if (prevGroupButton != null) prevGroupButton.onClick.AddListener(() => StepGroupInput(-1));
             if (nextGroupButton != null) nextGroupButton.onClick.AddListener(() => StepGroupInput(1));
@@ -685,6 +687,45 @@ namespace KaplaoGames.Client
             }
 
             return false;
+        }
+
+        void EnsureDuelFinishToolbarButton()
+        {
+            if (duelFinishButton != null || selectionToolbarRoot == null)
+                return;
+
+            Button template = settingsButton != null ? settingsButton : setGroupButton;
+            if (template == null)
+                return;
+
+            var go = Instantiate(template.gameObject, selectionToolbarRoot.transform);
+            go.name = "DuelFinishButton";
+            go.SetActive(true);
+            duelFinishButton = go.GetComponent<Button>();
+            if (duelFinishButton == null)
+                return;
+
+            duelFinishButton.onClick.RemoveAllListeners();
+            duelFinishButton.onClick.AddListener(() =>
+            {
+                var cursors = FindObjectsByType<KaplaoCursorClient>(FindObjectsSortMode.None);
+                for (int i = 0; i < cursors.Length; i++)
+                {
+                    if (cursors[i] != null && cursors[i].isOwned)
+                    {
+                        cursors[i].SetToolMode(KaplaoToolMode.DuelFinish);
+                        break;
+                    }
+                }
+            });
+
+            var tmp = go.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (tmp != null)
+                tmp.text = "FIN";
+
+            var img = go.GetComponent<Image>();
+            if (img != null)
+                img.color = new Color32(255, 230, 0, 255);
         }
 
         void OpenExecutorEditor()

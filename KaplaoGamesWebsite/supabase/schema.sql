@@ -1832,6 +1832,8 @@ create table if not exists kaplao_duel_maps (
   rank_order smallint not null default 3 check (rank_order >= 0 and rank_order <= 6),
   is_active boolean not null default true,
   source_level_id text,
+  archive_key text,
+  payload_type text not null default 'json' check (payload_type in ('json', 'zip')),
   created_by text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

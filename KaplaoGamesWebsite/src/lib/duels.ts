@@ -1,4 +1,5 @@
 import { getSupabase } from "./supabase";
+import { deleteTimewebObject, isTimewebS3Configured } from "./timeweb-s3";
 
 export const DUEL_MAP_RANKS = ["F", "E", "D", "C", "B", "A", "S"] as const;
 export type DuelMapRank = (typeof DUEL_MAP_RANKS)[number];
@@ -24,6 +25,8 @@ export interface DuelMapMeta {
   rankOrder: number;
   isActive: boolean;
   sourceLevelId: string | null;
+  archiveKey: string | null;
+  payloadType: "json" | "zip";
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -116,6 +119,8 @@ function mapRowToDuelMap(row: Record<string, unknown>): DuelMapMeta {
     rankOrder: Number(row.rank_order ?? 3),
     isActive: Boolean(row.is_active ?? true),
     sourceLevelId: row.source_level_id ? String(row.source_level_id) : null,
+    archiveKey: row.archive_key ? String(row.archive_key) : null,
+    payloadType: String(row.payload_type ?? "json") === "zip" ? "zip" : "json",
     createdBy: String(row.created_by ?? ""),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
@@ -154,7 +159,7 @@ export async function listDuelMaps(onlyActive = false): Promise<DuelMapMeta[]> {
 
   let query = sb
     .from("kaplao_duel_maps")
-    .select("id, title, description, rank, rank_order, is_active, source_level_id, created_by, created_at, updated_at")
+    .select("id, title, description, rank, rank_order, is_active, source_level_id, archive_key, payload_type, created_by, created_at, updated_at")
     .order("rank_order", { ascending: true })
     .order("title", { ascending: true });
 
@@ -176,7 +181,7 @@ export async function getDuelMapPayload(mapId: string): Promise<{ map: DuelMapMe
 
   const { data: mapRow, error: mapErr } = await sb
     .from("kaplao_duel_maps")
-    .select("id, title, description, rank, rank_order, is_active, source_level_id, created_by, created_at, updated_at")
+    .select("id, title, description, rank, rank_order, is_active, source_level_id, archive_key, payload_type, created_by, created_at, updated_at")
     .eq("id", mapId)
     .maybeSingle();
 
@@ -185,6 +190,11 @@ export async function getDuelMapPayload(mapId: string): Promise<{ map: DuelMapMe
     throw new Error(`getDuelMapPayload.map failed: ${mapErr.message}`);
   }
   if (!mapRow) return null;
+
+  const map = mapRowToDuelMap(mapRow as Record<string, unknown>);
+  if (map.payloadType === "zip") {
+    return { map, levelJson: "" };
+  }
 
   const { data: payloadRow, error: payloadErr } = await sb
     .from("kaplao_duel_map_payloads")
@@ -199,7 +209,7 @@ export async function getDuelMapPayload(mapId: string): Promise<{ map: DuelMapMe
   if (!payloadRow) return null;
 
   return {
-    map: mapRowToDuelMap(mapRow as Record<string, unknown>),
+    map,
     levelJson: String(payloadRow.level_json ?? ""),
   };
 }
@@ -226,7 +236,10 @@ export async function createDuelMap(input: {
   description?: string;
   rank?: string;
   isActive?: boolean;
-  levelJson: string;
+  payloadType?: "json" | "zip";
+  archiveKey?: string | null;
+  hasFinishTile?: boolean;
+  levelJson?: string;
   sourceLevelId?: string | null;
   createdBy?: string;
 }): Promise<{ map: DuelMapMeta; hasFinishTile: boolean }> {
@@ -236,12 +249,19 @@ export async function createDuelMap(input: {
   const title = String(input.title ?? "").trim();
   if (!title) throw new Error("Map title is required.");
 
+  const payloadType: "json" | "zip" = input.payloadType === "zip" ? "zip" : "json";
+  const archiveKey = input.archiveKey ? String(input.archiveKey).trim() : null;
   const levelJson = String(input.levelJson ?? "").trim();
-  if (!levelJson) throw new Error("Level JSON is required.");
-  try {
-    JSON.parse(levelJson);
-  } catch {
-    throw new Error("Level JSON is not valid JSON.");
+
+  if (payloadType === "zip") {
+    if (!archiveKey) throw new Error("Archive key is required for zip maps.");
+  } else {
+    if (!levelJson) throw new Error("Level JSON is required.");
+    try {
+      JSON.parse(levelJson);
+    } catch {
+      throw new Error("Level JSON is not valid JSON.");
+    }
   }
 
   const rank = normalizeDuelRank(input.rank ?? "C");
@@ -257,29 +277,33 @@ export async function createDuelMap(input: {
       rank_order: rankOrder,
       is_active: input.isActive ?? true,
       source_level_id: input.sourceLevelId ?? null,
+      archive_key: payloadType === "zip" ? archiveKey : null,
+      payload_type: payloadType,
       created_by: String(input.createdBy ?? "").trim(),
       created_at: nowIso,
       updated_at: nowIso,
     })
-    .select("id, title, description, rank, rank_order, is_active, source_level_id, created_by, created_at, updated_at")
+    .select("id, title, description, rank, rank_order, is_active, source_level_id, archive_key, payload_type, created_by, created_at, updated_at")
     .single();
 
   if (mapErr) throw new Error(`createDuelMap failed: ${mapErr.message}`);
 
-  const { error: payloadErr } = await sb.from("kaplao_duel_map_payloads").insert({
-    map_id: mapRow.id,
-    level_json: levelJson,
-    updated_at: nowIso,
-  });
+  if (payloadType === "json") {
+    const { error: payloadErr } = await sb.from("kaplao_duel_map_payloads").insert({
+      map_id: mapRow.id,
+      level_json: levelJson,
+      updated_at: nowIso,
+    });
 
-  if (payloadErr) {
-    await sb.from("kaplao_duel_maps").delete().eq("id", mapRow.id);
-    throw new Error(`createDuelMap.payload failed: ${payloadErr.message}`);
+    if (payloadErr) {
+      await sb.from("kaplao_duel_maps").delete().eq("id", mapRow.id);
+      throw new Error(`createDuelMap.payload failed: ${payloadErr.message}`);
+    }
   }
 
   return {
     map: mapRowToDuelMap(mapRow as Record<string, unknown>),
-    hasFinishTile: checkHasFinishTile(levelJson),
+    hasFinishTile: payloadType === "zip" ? Boolean(input.hasFinishTile) : checkHasFinishTile(levelJson),
   };
 }
 
@@ -344,8 +368,24 @@ export async function updateDuelMap(
 export async function deleteDuelMap(id: string): Promise<void> {
   const sb = getSupabase();
   if (!sb) throw new Error("Supabase is not configured.");
+
+  const { data: existing } = await sb
+    .from("kaplao_duel_maps")
+    .select("archive_key")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await sb.from("kaplao_duel_maps").delete().eq("id", id);
   if (error) throw new Error(`deleteDuelMap failed: ${error.message}`);
+
+  const archiveKey = existing?.archive_key ? String(existing.archive_key).trim() : "";
+  if (archiveKey && isTimewebS3Configured()) {
+    try {
+      await deleteTimewebObject(archiveKey);
+    } catch (err) {
+      console.warn(`[deleteDuelMap] Failed to delete S3 object '${archiveKey}':`, err);
+    }
+  }
 }
 
 export async function syncDuelQueue(
