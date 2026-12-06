@@ -62,7 +62,7 @@ namespace KaplaoGames.Client
 
     static bool IsTextInputFocused()
     {
-      if (KaplaoModeratedChatUi.IsChatInputFocused)
+      if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
         return true;
 
       if (EventSystem.current == null)

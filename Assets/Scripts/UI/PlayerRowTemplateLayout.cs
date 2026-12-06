@@ -18,6 +18,7 @@ namespace KaplaoGames.UI
             EnsureRowLayoutElement(row);
             EnsureHorizontalLayoutGroup(row);
             EnsureChild(row.transform, "PlayerName", flexibleWidth: 1f, minWidth: 80f, isNameLabel: true);
+            EnsureChild(row.transform, "TradeButton", preferredWidth: 68f);
             EnsureChild(row.transform, "KaplaoButton", preferredWidth: 96f);
             EnsureChild(row.transform, "ModButton", preferredWidth: 84f);
             EnsureChild(row.transform, "KickButton", preferredWidth: 64f);
@@ -89,12 +90,29 @@ namespace KaplaoGames.UI
             bool isNameLabel = false)
         {
             Transform child = row.Find(childName);
+            TMP_FontAsset refFont = ResolveRowFont(row);
             if (child == null)
             {
                 if (isNameLabel)
-                    child = CreateNameLabel(row, childName, flexibleWidth, minWidth).transform;
+                {
+                    TextMeshProUGUI nameTmp = CreateNameLabel(row, childName, flexibleWidth, minWidth);
+                    if (refFont != null)
+                        nameTmp.font = refFont;
+                    child = nameTmp.transform;
+                }
                 else
-                    child = CreateRowButton(row, childName, childName.Replace("Button", string.Empty), preferredWidth).transform;
+                {
+                    string defaultLabel = childName == "TradeButton"
+                        ? "Трейд"
+                        : childName.Replace("Button", string.Empty);
+                    child = CreateRowButton(row, childName, defaultLabel, preferredWidth, refFont).transform;
+                }
+            }
+            else if (!isNameLabel && refFont != null)
+            {
+                TextMeshProUGUI existingBtnText = child.Find("Text")?.GetComponent<TextMeshProUGUI>();
+                if (existingBtnText != null && (existingBtnText.font == null || childName == "TradeButton"))
+                    existingBtnText.font = refFont;
             }
 
             ResetChildForLayoutGroup(child, preferredWidth, minWidth, flexibleWidth);
@@ -171,7 +189,35 @@ namespace KaplaoGames.UI
             return label;
         }
 
-        static Button CreateRowButton(Transform parent, string name, string label, float preferredWidth)
+        static TMP_FontAsset ResolveRowFont(Transform row)
+        {
+            if (row == null)
+                return null;
+
+            TextMeshProUGUI playerName = row.Find("PlayerName")?.GetComponent<TextMeshProUGUI>();
+            if (playerName != null && playerName.font != null)
+                return playerName.font;
+
+            Canvas canvas = row.GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                TextMeshProUGUI[] tmps = canvas.GetComponentsInChildren<TextMeshProUGUI>(true);
+                for (int i = 0; i < tmps.Length; i++)
+                {
+                    if (tmps[i] != null && tmps[i].font != null)
+                        return tmps[i].font;
+                }
+            }
+
+            return null;
+        }
+
+        static Button CreateRowButton(
+            Transform parent,
+            string name,
+            string label,
+            float preferredWidth,
+            TMP_FontAsset refFont = null)
         {
             GameObject go = new GameObject(
                 name,
@@ -194,6 +240,8 @@ namespace KaplaoGames.UI
             StretchFull(textGo.GetComponent<RectTransform>(), 2f, 2f, 2f, 2f);
 
             TextMeshProUGUI text = textGo.AddComponent<TextMeshProUGUI>();
+            if (refFont != null)
+                text.font = refFont;
             text.text = label;
             text.fontSize = 13f;
             text.color = Color.white;

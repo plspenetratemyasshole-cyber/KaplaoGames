@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromAuthToken } from "@/lib/auth";
-import { getPlayerSkinIds } from "@/lib/player-skins-store";
+import { getMergedOwnedSkinIds } from "@/lib/economy";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, skinIds: [] as string[] });
     }
 
-    const skinIds = await getPlayerSkinIds(session.email);
+    const skinIds = await getMergedOwnedSkinIds(session.email);
     return NextResponse.json({ ok: true, skinIds });
   } catch (error) {
     console.error(error);

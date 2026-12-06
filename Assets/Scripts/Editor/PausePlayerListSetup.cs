@@ -265,6 +265,7 @@ namespace KaplaoGames.Editor
             hlg.childForceExpandHeight = true;
 
             CreateNameLabel(row.transform, "PlayerName", flexibleWidth: 1f, minWidth: 80f);
+            CreateRowButton(row.transform, "TradeButton", "Trade", preferredWidth: 68f);
             CreateRowButton(row.transform, "KaplaoButton", "Kaplao:OFF", preferredWidth: 96f);
             CreateRowButton(row.transform, "ModButton", "Mod:OFF", preferredWidth: 84f);
             CreateRowButton(row.transform, "KickButton", "Kick", preferredWidth: 64f);
@@ -292,6 +293,7 @@ namespace KaplaoGames.Editor
 
             // Manual anchoredPosition from old setup fights HorizontalLayoutGroup at runtime.
             ResetChildForLayoutGroup(row.Find("PlayerName"), flexibleWidth: 1f, minWidth: 80f);
+            ResetChildForLayoutGroup(row.Find("TradeButton"), preferredWidth: 68f);
             ResetChildForLayoutGroup(row.Find("KaplaoButton"), preferredWidth: 96f);
             ResetChildForLayoutGroup(row.Find("ModButton"), preferredWidth: 84f);
             ResetChildForLayoutGroup(row.Find("KickButton"), preferredWidth: 64f);

@@ -40,7 +40,7 @@ namespace KaplaoGames.Client
             if (!isLocalPlayer)
                 return;
 
-            if (KaplaoModeratedChatUi.IsChatInputFocused)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
             {
                 jumpPressed = false;
                 return;
@@ -89,7 +89,7 @@ namespace KaplaoGames.Client
             if (!isLocalPlayer)
                 return;
 
-            if (KaplaoModeratedChatUi.IsChatInputFocused)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
             {
                 jumpPressed = false;
                 movement.SetInput(default);
@@ -104,7 +104,7 @@ namespace KaplaoGames.Client
 
         static RunnerInput ReadInput()
         {
-            if (KaplaoModeratedChatUi.IsChatInputFocused)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
                 return default;
 
             bool mobileControls = MobileControlsConfig.IsMobileControlsEnabled;

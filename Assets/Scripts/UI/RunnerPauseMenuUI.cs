@@ -46,6 +46,13 @@ namespace KaplaoGames.UI
 
         void Update()
         {
+            if (KaplaoTradeUi.IsTradeModalOpen || KaplaoTradeUi.WasEscapeHandledThisFrame)
+            {
+                if (KaplaoTradeUi.IsTradeModalOpen && Input.GetKeyDown(KeyCode.Escape))
+                    KaplaoTradeUi.CancelActiveFromEscape();
+                return;
+            }
+
             if (DeveloperChatManager.IsAnyChatOpen)
                 return;
 
@@ -65,6 +72,11 @@ namespace KaplaoGames.UI
                 return;
 
             SetPauseOpen(!isOpen);
+        }
+
+        public void ResumeFromExternal()
+        {
+            SetPauseOpen(false);
         }
 
         void WireButtons()

@@ -1747,6 +1747,13 @@ namespace KaplaoGames.LevelScript
           ExecuteUIAction(uiNode, context);
           yield break;
 
+        case GiveCoinsNode giveCoins:
+          ExecuteGiveCoins(
+            giveCoins.Player != null ? giveCoins.Player.Evaluate(context) : ScriptGameObjectRef.Null,
+            giveCoins.Amount != null ? giveCoins.Amount.Evaluate(context) : 0,
+            giveCoins.Reason != null ? giveCoins.Reason.Evaluate(context) : null);
+          yield break;
+
 
 
         case SendToClientNode sendToClient:
@@ -2488,6 +2495,37 @@ namespace KaplaoGames.LevelScript
       if (timerObj != null)
         Destroy(timerObj);
       timerRoutine = null;
+    }
+
+    void ExecuteGiveCoins(ScriptGameObjectRef playerRef, int amount, string reason)
+    {
+      if (KaplaoNetworkManager.Instance == null || !KaplaoNetworkManager.Instance.IsDedicatedServerMode)
+      {
+        string warn = "[LevelScript] giveCoins() ignored: KapCoins rewards are only enabled on a Kaplao Dedicated Server.";
+        Debug.LogWarning(warn);
+        ScriptPrint?.Invoke(warn);
+        return;
+      }
+
+      if (playerRef.Kind != ScriptObjectKind.Player ||
+          !LevelScriptObjectUtility.TryResolvePlayer(playerRef.NetId, out NetworkPlayer np) ||
+          np == null)
+      {
+        Debug.LogWarning($"[LevelScript] giveCoins() ignored: target is not a valid player (kind={playerRef.Kind}, netId={playerRef.NetId}).");
+        return;
+      }
+
+      var econ = KaplaoGames.DedicatedServer.DedicatedServerEconomyService.Instance;
+      if (econ == null)
+      {
+        Debug.LogWarning("[LevelScript] giveCoins() ignored: DedicatedServerEconomyService is not initialized.");
+        return;
+      }
+
+      if (!econ.TryGrantScriptCoins(np, amount, reason, out string status))
+      {
+        Debug.LogWarning($"[LevelScript] giveCoins() rejected: {status}");
+      }
     }
   }
 }

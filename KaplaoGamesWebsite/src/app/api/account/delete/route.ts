@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { sessionFromAuthToken } from "@/lib/auth";
 import { deletePlayerAccount, findUserByEmail } from "@/lib/store";
+import { deletePlayerSkins } from "@/lib/player-skins-store";
+import { deletePlayerEconomyData } from "@/lib/economy";
 import { appendPlayerLog } from "@/lib/player-logs";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +37,9 @@ export async function DELETE(request: Request) {
       console.warn(`[delete-account] User not found for email: ${email}`);
       return NextResponse.json({ error: "Account not found." }, { status: 404 });
     }
+
+    await deletePlayerSkins(email);
+    await deletePlayerEconomyData(email);
 
     // Log the account deletion
     try {

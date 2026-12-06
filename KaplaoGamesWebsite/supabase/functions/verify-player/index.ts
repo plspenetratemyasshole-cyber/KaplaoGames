@@ -139,31 +139,91 @@ async function lookupByEmail(sb: ReturnType<typeof createClient>, table: string,
   return fuzzy.data ?? null;
 }
 
-async function resolvePlayerSkins(email: string): Promise<string[]> {
+function isMissingRelation(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  const msg = (err.message || "").toLowerCase();
+  return err.code === "42P01" || err.code === "PGRST205" || msg.includes("does not exist");
+}
+
+async function resolvePlayerEconomyExtras(email: string): Promise<{
+  ownedSkinIds: string[];
+  ownedNicknamePresets: string[];
+  kapCoins: number;
+}> {
   const key = email.trim().toLowerCase();
-  if (!key) return [];
+  if (!key) return { ownedSkinIds: [], ownedNicknamePresets: [], kapCoins: 0 };
 
   const sb = supabaseAdmin();
-  if (sb) {
-    const result = await sb.from("kaplao_player_skins").select("skin_id").eq("email", key);
-    if (result.error) {
-      const msg = (result.error.message || "").toLowerCase();
-      if (
-        result.error.code === "42P01" ||
-        result.error.code === "PGRST205" ||
-        msg.includes("does not exist")
-      ) {
-        return [];
-      }
-      console.error("[verify-player] kaplao_player_skins", result.error);
-      return [];
+  if (!sb) return { ownedSkinIds: [], ownedNicknamePresets: [], kapCoins: 0 };
+
+  const skinSet = new Set<string>();
+  const presetSet = new Set<string>();
+  let kapCoins = 0;
+
+  const legacyRes = await sb.from("kaplao_player_skins").select("skin_id").eq("email", key);
+  if (legacyRes.error) {
+    if (!isMissingRelation(legacyRes.error)) {
+      console.error("[verify-player] kaplao_player_skins", legacyRes.error);
     }
-    return (result.data ?? [])
-      .map((row) => String((row as { skin_id?: string }).skin_id || "").toLowerCase())
-      .filter(Boolean);
+  } else {
+    for (const row of legacyRes.data ?? []) {
+      const id = String((row as { skin_id?: string }).skin_id || "").trim().toLowerCase();
+      if (id) skinSet.add(id);
+    }
   }
 
-  return [];
+  const invRes = await sb
+    .from("kaplao_inventory_items")
+    .select("item_id")
+    .eq("owner_email", key)
+    .eq("status", "owned");
+  if (invRes.error) {
+    if (!isMissingRelation(invRes.error)) {
+      console.error("[verify-player] kaplao_inventory_items", invRes.error);
+    }
+  } else {
+    const itemIds = Array.from(
+      new Set<string>(
+        (invRes.data ?? [])
+          .map((r: { item_id?: string }) => String(r?.item_id || ""))
+          .filter(Boolean)
+      )
+    );
+    if (itemIds.length > 0) {
+      const catRes = await sb
+        .from("kaplao_item_catalog")
+        .select("id,item_type,target_key")
+        .in("id", itemIds);
+      if (catRes.error) {
+        if (!isMissingRelation(catRes.error)) {
+          console.error("[verify-player] kaplao_item_catalog", catRes.error);
+        }
+      } else {
+        for (const cat of catRes.data ?? []) {
+          const itemType = String((cat as { item_type?: string }).item_type || "");
+          const targetKey = String((cat as { target_key?: string }).target_key || "").trim().toLowerCase();
+          if (!targetKey) continue;
+          if (itemType === "skin") skinSet.add(targetKey);
+          else if (itemType === "nickname_preset") presetSet.add(targetKey);
+        }
+      }
+    }
+  }
+
+  const walletRes = await sb.from("kaplao_wallets").select("balance").eq("email", key).maybeSingle();
+  if (walletRes.error) {
+    if (!isMissingRelation(walletRes.error)) {
+      console.error("[verify-player] kaplao_wallets", walletRes.error);
+    }
+  } else if (walletRes.data) {
+    kapCoins = Number((walletRes.data as { balance?: number | string }).balance || 0);
+  }
+
+  return {
+    ownedSkinIds: Array.from(skinSet),
+    ownedNicknamePresets: Array.from(presetSet),
+    kapCoins,
+  };
 }
 
 async function resolvePlayerRole(email: string) {
@@ -254,6 +314,8 @@ Deno.serve(async (req) => {
         canDeleteLevels: false,
         nicknamePreset: DEFAULT_NICKNAME_PRESET,
         ownedSkinIds: [] as string[],
+        kapCoins: 0,
+        ownedNicknamePresets: [] as string[],
       });
     }
 
@@ -269,11 +331,15 @@ Deno.serve(async (req) => {
         canDeleteLevels: false,
         nicknamePreset: DEFAULT_NICKNAME_PRESET,
         ownedSkinIds: [] as string[],
+        kapCoins: 0,
+        ownedNicknamePresets: [] as string[],
       });
     }
 
-    const role = await resolvePlayerRole(session.email);
-    const ownedSkinIds = await resolvePlayerSkins(session.email);
+    const [role, extras] = await Promise.all([
+      resolvePlayerRole(session.email),
+      resolvePlayerEconomyExtras(session.email),
+    ]);
     return json({
       valid: true,
       email: session.email,
@@ -283,7 +349,9 @@ Deno.serve(async (req) => {
       rights: role.rights,
       canDeleteLevels: role.canDeleteLevels,
       nicknamePreset: role.nicknamePreset,
-      ownedSkinIds,
+      ownedSkinIds: extras.ownedSkinIds,
+      kapCoins: extras.kapCoins,
+      ownedNicknamePresets: extras.ownedNicknamePresets,
     });
   } catch (error) {
     console.error("[verify-player]", error);

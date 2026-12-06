@@ -123,6 +123,7 @@ namespace KaplaoGames.Shared
             AuthToken = string.Empty;
             CachedNicknamePreset = "none";
             RunnerSkinPreference.ClearOwnedAdminSkinIds();
+            KaplaoEconomyService.ClearCache();
             PlayerPrefs.DeleteKey(AuthEmailKey);
             PlayerPrefs.DeleteKey(AuthTokenKey);
             PlayerPrefs.DeleteKey(NicknamePresetKey);

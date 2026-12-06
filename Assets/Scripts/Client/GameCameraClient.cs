@@ -273,6 +273,12 @@ namespace KaplaoGames.Client
 
         void ApplyCreateModePan()
         {
+            if (KaplaoTradeUi.IsTradeModalOpen)
+            {
+                ResetPanState();
+                return;
+            }
+
             bool shiftHeld = (Keyboard.current != null &&
                               (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed)) ||
                              MobileInputState.ShiftHeld;
@@ -527,7 +533,7 @@ namespace KaplaoGames.Client
 
         void ApplyScrollZoom()
         {
-            if (KaplaoUiPointer.IsBlockingCameraZoom())
+            if (KaplaoTradeUi.IsTradeModalOpen || KaplaoUiPointer.IsBlockingCameraZoom())
                 return;
 
             Mouse mouse = Mouse.current;
@@ -551,7 +557,7 @@ namespace KaplaoGames.Client
             if (!MobileControlsConfig.IsMobileControlsEnabled)
                 return;
 
-            if (KaplaoUiPointer.IsOverUi() || MobileInputState.HasAnyUiPointer())
+            if (KaplaoTradeUi.IsTradeModalOpen || KaplaoUiPointer.IsOverUi() || MobileInputState.HasAnyUiPointer())
             {
                 lastPinchDistance = -1f;
                 return;

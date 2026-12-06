@@ -471,6 +471,26 @@ namespace KaplaoGames.DedicatedServer
           <label>New Web Panel Password (leave empty to keep)</label>
           <input id=""cfgWebPass"" type=""password"" class=""input"" placeholder=""Leave blank to keep current"" />
         </div>
+        <div class=""field"">
+          <label>Game Server Secret (leave empty to keep / use Catalog)</label>
+          <input id=""cfgGameSecret"" type=""password"" class=""input"" placeholder=""X-Kaplao-Game-Secret"" />
+        </div>
+        <div class=""field"">
+          <label>Website URL Override (optional, e.g. http://localhost:3000)</label>
+          <input id=""cfgWebsiteUrl"" class=""input"" placeholder=""Leave blank to use Catalog URL"" />
+        </div>
+        <div class=""field"">
+          <label>Playtime Reward (KC)</label>
+          <input id=""cfgPlaytimeCoins"" type=""number"" min=""0"" max=""500"" class=""input"" />
+        </div>
+        <div class=""field"">
+          <label>Playtime Interval (minutes)</label>
+          <input id=""cfgPlaytimeInterval"" type=""number"" min=""1"" max=""1440"" class=""input"" />
+        </div>
+        <div class=""field"">
+          <label>Max .ks Script KC / Player / Hour</label>
+          <input id=""cfgMaxScriptCoins"" type=""number"" min=""0"" max=""10000"" class=""input"" />
+        </div>
       </div>
       <div class=""form-grid"" style=""margin-top:12px;"">
         <label class=""check-field""><input type=""checkbox"" id=""cfgAutoStart"" /><span>Auto-start world on launch</span></label>
@@ -480,6 +500,8 @@ namespace KaplaoGames.DedicatedServer
         <label class=""check-field""><input type=""checkbox"" id=""cfgAutoScript"" /><span>Auto-start Scripts/main.ks</span></label>
         <label class=""check-field""><input type=""checkbox"" id=""cfgModChat"" /><span>Moderate Chat by Default</span></label>
         <label class=""check-field""><input type=""checkbox"" id=""cfgRunnersInteract"" /><span>Runners Can Interact Default</span></label>
+        <label class=""check-field""><input type=""checkbox"" id=""cfgEconomyEnabled"" /><span>Enable KapCoins Rewards (Playtime &amp; .ks)</span></label>
+        <label class=""check-field""><input type=""checkbox"" id=""cfgTradingEnabled"" /><span>Enable P2P Player Trading</span></label>
       </div>
     </div>
 
@@ -854,6 +876,7 @@ async function loadPlayers() {
           '<td class=""mono"">' + escapeHtml(p.ip || '-') + '</td>' +
           '<td>' + (p.pingMs || 0) + ' ms</td>' +
           '<td style=""text-align:right;white-space:nowrap;"">' +
+            '<button class=""btn btn-sm btn-success"" data-act=""give-coins"" data-netid=""' + p.netId + '"" data-nick=""' + escapeHtml(p.displayName) + '"">+KC</button> ' +
             '<button class=""btn btn-sm btn-primary"" data-act=""player-act"" data-pact=""toggle_kaplao"" data-netid=""' + p.netId + '"">Kaplao</button> ' +
             '<button class=""btn btn-sm btn-warn"" data-act=""player-act"" data-pact=""toggle_mod"" data-netid=""' + p.netId + '"">Mod</button> ' +
             '<button class=""btn btn-sm"" data-act=""player-act"" data-pact=""kick"" data-netid=""' + p.netId + '"">Kick</button> ' +
@@ -891,6 +914,28 @@ async function playerAction(action, netId) {
     const res = await api('/api/players/action', 'POST', { action, netId });
     toast(res.message || 'Action applied', 'ok');
     loadPlayers();
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+}
+
+async function giveCoinsPrompt(netId, nick) {
+  const raw = prompt('Give KapCoins (KC) to ' + nick + ':', '50');
+  if (raw === null) return;
+  const amount = parseInt(raw.trim(), 10);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast('Enter a positive whole number of KC.', 'err');
+    return;
+  }
+  const reason = prompt('Reason (optional):', 'Web Panel reward') || 'Web Panel reward';
+  try {
+    const res = await api('/api/players/action', 'POST', {
+      action: 'give_coins',
+      netId,
+      amount,
+      reason
+    });
+    toast(res.message || ('Sent ' + amount + ' KC to ' + nick), 'ok');
   } catch (err) {
     toast(err.message, 'err');
   }
@@ -1023,6 +1068,11 @@ async function loadConfig() {
     document.getElementById('cfgWebHost').value = c.webPanelBindHost || '127.0.0.1';
     document.getElementById('cfgWebPort').value = c.webPanelPort || 8080;
     document.getElementById('cfgWebPass').value = '';
+    document.getElementById('cfgGameSecret').value = '';
+    document.getElementById('cfgWebsiteUrl').value = c.websiteUrl || '';
+    document.getElementById('cfgPlaytimeCoins').value = c.playtimeRewardCoins != null ? c.playtimeRewardCoins : 10;
+    document.getElementById('cfgPlaytimeInterval').value = c.playtimeRewardIntervalMinutes != null ? c.playtimeRewardIntervalMinutes : 10;
+    document.getElementById('cfgMaxScriptCoins').value = c.maxScriptCoinsPerPlayerPerHour != null ? c.maxScriptCoinsPerPlayerPerHour : 100;
     document.getElementById('cfgAutoStart').checked = !!c.autoStartServer;
     document.getElementById('cfgAutoSave').checked = !!c.autoSaveEnabled;
     document.getElementById('cfgHubOnly').checked = !!c.hubOnlyMode;
@@ -1030,6 +1080,8 @@ async function loadConfig() {
     document.getElementById('cfgAutoScript').checked = !!c.autoStartWorldScript;
     document.getElementById('cfgModChat').checked = !!c.moderateChatDefault;
     document.getElementById('cfgRunnersInteract').checked = !!c.runnersCanInteractDefault;
+    document.getElementById('cfgEconomyEnabled').checked = c.economyRewardsEnabled !== false;
+    document.getElementById('cfgTradingEnabled').checked = c.tradingEnabled !== false;
   } catch (err) {
     toast('Failed to load config: ' + err.message, 'err');
   }
@@ -1051,13 +1103,20 @@ async function saveConfig() {
     webPanelBindHost: document.getElementById('cfgWebHost').value,
     webPanelPort: parseInt(document.getElementById('cfgWebPort').value || '8080', 10),
     webPanelPassword: document.getElementById('cfgWebPass').value,
+    gameServerSecret: document.getElementById('cfgGameSecret').value,
+    websiteUrl: document.getElementById('cfgWebsiteUrl').value,
+    playtimeRewardCoins: parseInt(document.getElementById('cfgPlaytimeCoins').value || '10', 10),
+    playtimeRewardIntervalMinutes: parseInt(document.getElementById('cfgPlaytimeInterval').value || '10', 10),
+    maxScriptCoinsPerPlayerPerHour: parseInt(document.getElementById('cfgMaxScriptCoins').value || '100', 10),
     autoStartServer: document.getElementById('cfgAutoStart').checked,
     autoSaveEnabled: document.getElementById('cfgAutoSave').checked,
     hubOnlyMode: document.getElementById('cfgHubOnly').checked,
     allowKaplaoForAdmins: document.getElementById('cfgAllowKaplao').checked,
     autoStartWorldScript: document.getElementById('cfgAutoScript').checked,
     moderateChatDefault: document.getElementById('cfgModChat').checked,
-    runnersCanInteractDefault: document.getElementById('cfgRunnersInteract').checked
+    runnersCanInteractDefault: document.getElementById('cfgRunnersInteract').checked,
+    economyRewardsEnabled: document.getElementById('cfgEconomyEnabled').checked,
+    tradingEnabled: document.getElementById('cfgTradingEnabled').checked
   };
 
   try {
@@ -1137,6 +1196,7 @@ document.addEventListener('click', (e) => {
   if (act === 'start-world') startWorld(btn.dataset.world);
   else if (act === 'open-backups') openBackupsFor(btn.dataset.world);
   else if (act === 'player-act') playerAction(btn.dataset.pact, parseInt(btn.dataset.netid, 10));
+  else if (act === 'give-coins') giveCoinsPrompt(parseInt(btn.dataset.netid, 10), btn.dataset.nick || '');
   else if (act === 'unban') unbanTarget(btn.dataset.unbanAct, btn.dataset.target);
   else if (act === 'restore-backup') restoreBackup(btn.dataset.world, btn.dataset.file);
 });

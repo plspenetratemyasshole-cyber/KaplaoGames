@@ -1130,6 +1130,15 @@ namespace KaplaoGames.Server
                 return;
             }
 
+            // Intercept P2P trade command before public chat delivery or moderation.
+            if (message.Equals("/trade", StringComparison.OrdinalIgnoreCase) ||
+                message.StartsWith("/trade ", StringComparison.OrdinalIgnoreCase))
+            {
+                string targetNick = message.Length > 6 ? message.Substring(6).Trim() : string.Empty;
+                DedicatedServer.DedicatedServerTradeManager.ServerHandleTradeChatCommand(senderPlayer, targetNick);
+                return;
+            }
+
             bool isHostSender = IsHostConnection(senderConn);
             bool isModeratorSender = IsModeratorPlayer(senderPlayer);
             bool isSosaliTrigger = IsSosaliTriggerMessage(message);

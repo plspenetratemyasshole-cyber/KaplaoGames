@@ -15,6 +15,7 @@ import {
 } from "@/lib/player-roles";
 import { deletePlayerAccount, listAllNicknamePresetNames, listPlayersWithRoles, upsertPlayerRole } from "@/lib/store";
 import { deletePlayerSkins, listPlayerSkinsByEmail, setPlayerSkinIds } from "@/lib/player-skins-store";
+import { deletePlayerEconomyData } from "@/lib/economy";
 import { normalizeAdminSkinIds } from "@/lib/runner-skins";
 
 export const dynamic = "force-dynamic";
@@ -127,6 +128,7 @@ export async function DELETE(request: Request) {
     }
 
     await deletePlayerSkins(email);
+    await deletePlayerEconomyData(email);
 
     return NextResponse.json({ ok: true, deletedEmail: email });
   } catch (error) {

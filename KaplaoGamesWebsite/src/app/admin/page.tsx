@@ -41,6 +41,7 @@ import {
 } from "@/lib/player-roles";
 import { NicknamePresetStyleEditor } from "./NicknamePresetStyleEditor";
 import { DevChatTab } from "./DevChatTab";
+import { EconomyTab } from "./EconomyTab";
 
 type PlayerRow = {
   id: string;
@@ -3087,6 +3088,11 @@ function AdminPanel() {
                   )}
                 </Space>
               ),
+            },
+            {
+              key: "economy",
+              label: "💰 Экономика",
+              children: <EconomyTab token={token} />,
             },
           ]}
         />

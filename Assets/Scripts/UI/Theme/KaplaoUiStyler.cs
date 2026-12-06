@@ -810,6 +810,7 @@ namespace KaplaoGames.UI.Theme
                 combined.Contains("send") ||
                 combined.Contains("signin") ||
                 combined.Contains("sign in") ||
+                combined.Contains("trade") ||
                 combined.Contains("run"))
             {
                 return KaplaoButtonVariant.Primary;

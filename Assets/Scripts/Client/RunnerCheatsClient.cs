@@ -88,7 +88,7 @@ namespace KaplaoGames.Client
             if (!RunnerCheatsState.IsKaplaoFlyActive)
                 return;
 
-            if (KaplaoModeratedChatUi.IsChatInputFocused)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
                 return;
 
             // Until FixedUpdate initializes fly mode, keep current place.
@@ -129,7 +129,7 @@ namespace KaplaoGames.Client
 
         void ApplyFlyStep(float deltaTime)
         {
-            if (KaplaoModeratedChatUi.IsChatInputFocused)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
             {
                 flyTargetPosition = rb.position;
                 TeleportTo(flyTargetPosition);

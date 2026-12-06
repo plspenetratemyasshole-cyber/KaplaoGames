@@ -661,6 +661,22 @@ namespace KaplaoGames.LevelScript
             return new GroupGameObjectArrayExpression { GroupId = groupId };
         }
 
+        static GameObjectExpression ParseSingleGameObjectArg(List<Token> tokens, ref int index)
+        {
+            if (Peek(tokens, index).Type == TokenType.Identifier &&
+                string.Equals(Peek(tokens, index).Text, "player", StringComparison.OrdinalIgnoreCase))
+            {
+                Token next = Peek(tokens, index + 1);
+                if (next.Type == TokenType.Comma || next.Type == TokenType.RightParen)
+                {
+                    Token tok = tokens[index++];
+                    return new GameObjectVariableExpression { Name = tok.Text, SourceIndex = tok.StartIndex };
+                }
+            }
+
+            return ParseGameObjectExpression(tokens, ref index);
+        }
+
         static GameObjectExpression ParseGameObjectExpression(List<Token> tokens, ref int index)
         {
             if (Peek(tokens, index).Type == TokenType.Nil)
@@ -2280,6 +2296,21 @@ namespace KaplaoGames.LevelScript
                     };
                     if (ConsumeIf(tokens, ref index, TokenType.Comma))
                         node.Text = ParseStringArg(tokens, ref index, "label");
+                    Expect(tokens, ref index, TokenType.RightParen);
+                    if (requireSemicolon) ConsumeIf(tokens, ref index, TokenType.Semicolon);
+                    return node;
+                }
+                case "givecoins":
+                {
+                    Expect(tokens, ref index, TokenType.LeftParen);
+                    var node = new GiveCoinsNode
+                    {
+                        Player = ParseSingleGameObjectArg(tokens, ref index)
+                    };
+                    Expect(tokens, ref index, TokenType.Comma);
+                    node.Amount = ParseIntArg(tokens, ref index, "amount");
+                    if (ConsumeIf(tokens, ref index, TokenType.Comma))
+                        node.Reason = ParseStringArg(tokens, ref index, "reason");
                     Expect(tokens, ref index, TokenType.RightParen);
                     if (requireSemicolon) ConsumeIf(tokens, ref index, TokenType.Semicolon);
                     return node;

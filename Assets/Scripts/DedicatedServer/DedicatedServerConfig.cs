@@ -31,6 +31,13 @@ namespace KaplaoGames.DedicatedServer
         public string webPanelBindHost = "127.0.0.1";
         public ushort webPanelPort = 8080;
         public string webPanelPassword = "";
+        public string gameServerSecret = "";
+        public string websiteUrl = "";
+        public bool economyRewardsEnabled = true;
+        public int playtimeRewardCoins = 10;
+        public int playtimeRewardIntervalMinutes = 10;
+        public int maxScriptCoinsPerPlayerPerHour = 100;
+        public bool tradingEnabled = true;
 
         [JsonIgnore]
         public bool UseTcpTransport => string.Equals(transport, "tcp", StringComparison.OrdinalIgnoreCase);
@@ -221,6 +228,11 @@ namespace KaplaoGames.DedicatedServer
             if (webPanelPort == 0)
                 webPanelPort = 8080;
             webPanelPassword ??= string.Empty;
+            gameServerSecret ??= string.Empty;
+            websiteUrl = string.IsNullOrWhiteSpace(websiteUrl) ? string.Empty : websiteUrl.Trim().TrimEnd('/');
+            playtimeRewardCoins = Mathf.Clamp(playtimeRewardCoins, 0, 500);
+            playtimeRewardIntervalMinutes = Mathf.Clamp(playtimeRewardIntervalMinutes, 1, 1440);
+            maxScriptCoinsPerPlayerPerHour = Mathf.Clamp(maxScriptCoinsPerPlayerPerHour, 0, 10000);
 
             if (adminNicknames == null)
             {

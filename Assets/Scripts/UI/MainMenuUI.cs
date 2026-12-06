@@ -156,6 +156,7 @@ namespace KaplaoGames.UI
             if (PlayerSession.IsLoggedIn && !string.IsNullOrWhiteSpace(PlayerSession.AuthToken))
             {
                 StartCoroutine(RefreshOwnNicknamePresetFromDbRoutine());
+                KaplaoEconomyService.FetchOverview();
             }
         }
 
@@ -677,6 +678,7 @@ namespace KaplaoGames.UI
             if (PlayerSession.IsLoggedIn && !string.IsNullOrWhiteSpace(PlayerSession.AuthToken))
             {
                 StartCoroutine(RefreshOwnNicknamePresetFromDbRoutine());
+                KaplaoEconomyService.FetchOverview();
             }
         }
 
@@ -695,6 +697,8 @@ namespace KaplaoGames.UI
                     if (result != null && result.Valid)
                     {
                         PlayerSession.SetCachedNicknamePreset(result.NicknamePreset);
+                        if (result.KapCoins.HasValue)
+                            KaplaoEconomyService.SetCachedBalance(result.KapCoins.Value);
                         if (!string.IsNullOrWhiteSpace(result.Nickname) && result.Nickname != PlayerSession.Nickname)
                         {
                             PlayerSession.SetAccount(result.Nickname, PlayerSession.AccountEmail, PlayerSession.AuthToken);
@@ -1048,6 +1052,7 @@ namespace KaplaoGames.UI
         {
             UiFlyInChildren flyIn = FindFirstObjectByType<UiFlyInChildren>();
             flyIn?.SnapAllToRest();
+            FindFirstObjectByType<KaplaoShopUi>()?.ClosePanelImmediate();
 
             GameObject[] allPanels = new[]
             {

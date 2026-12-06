@@ -389,6 +389,127 @@ namespace KaplaoGames.Network
             }
         }
 
+        [TargetRpc]
+        public void TargetSyncEconomyBalance(NetworkConnectionToClient target, long balance)
+        {
+            KaplaoEconomyService.SetCachedBalance(balance);
+        }
+
+        [TargetRpc]
+        public void TargetNotifyCoinsReceived(NetworkConnectionToClient target, int amount, long newBalance, string reason)
+        {
+            KaplaoEconomyService.SetCachedBalance(newBalance);
+            string msg = string.IsNullOrWhiteSpace(reason)
+                ? $"+{amount} KC"
+                : $"+{amount} KC ({reason})";
+            KaplaoGames.UI.Animation.KaplaoUiToast.ShowSuccess(msg);
+        }
+
+        // ====================================================================
+        // Server-Authoritative P2P Trading Commands & TargetRpcs
+        // ====================================================================
+
+        [Command]
+        public void CmdRequestTrade(uint targetNetId)
+        {
+            if (DedicatedServerTradeManager.Instance == null)
+            {
+                if (connectionToClient != null)
+                    TargetTradeFeedback(connectionToClient, true, "Трейды доступны только на выделенном сервере Kaplao");
+                return;
+            }
+            DedicatedServerTradeManager.Instance.ServerRequestTrade(this, targetNetId);
+        }
+
+        [Command]
+        public void CmdRespondTradeInvite(string tradeId, bool accept)
+        {
+            DedicatedServerTradeManager.Instance?.ServerRespondTradeInvite(this, tradeId, accept);
+        }
+
+        [Command]
+        public void CmdTradeToggleItem(string tradeId, string inventoryItemId)
+        {
+            DedicatedServerTradeManager.Instance?.ServerToggleOfferItem(this, tradeId, inventoryItemId);
+        }
+
+        [Command]
+        public void CmdTradeSetCoins(string tradeId, long coins)
+        {
+            DedicatedServerTradeManager.Instance?.ServerSetOfferCoins(this, tradeId, coins);
+        }
+
+        [Command]
+        public void CmdTradeSetLock(string tradeId, bool locked)
+        {
+            DedicatedServerTradeManager.Instance?.ServerSetTradeLock(this, tradeId, locked);
+        }
+
+        [Command]
+        public void CmdTradeConfirm(string tradeId)
+        {
+            DedicatedServerTradeManager.Instance?.ServerConfirmTrade(this, tradeId);
+        }
+
+        [Command]
+        public void CmdTradeCancel(string tradeId)
+        {
+            DedicatedServerTradeManager.Instance?.ServerCancelTrade(this, tradeId);
+        }
+
+        [TargetRpc]
+        public void TargetTradeFeedback(NetworkConnectionToClient target, bool isError, string message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+                return;
+
+            if (isError)
+                KaplaoGames.UI.Animation.KaplaoUiToast.ShowWarning(message);
+            else
+                KaplaoGames.UI.Animation.KaplaoUiToast.Show(message, KaplaoGames.UI.Animation.ToastType.Info, 2.5f);
+        }
+
+        [TargetRpc]
+        public void TargetTradeInviteReceived(NetworkConnectionToClient target, string tradeId, string requesterNickname, float expiresInSeconds)
+        {
+            KaplaoGames.UI.KaplaoTradeUi.ShowInvite(tradeId, requesterNickname, expiresInSeconds);
+        }
+
+        [TargetRpc]
+        public void TargetTradeSessionOpened(NetworkConnectionToClient target, string snapshotJson)
+        {
+            KaplaoGames.UI.KaplaoTradeUi.OpenSession(snapshotJson);
+        }
+
+        [TargetRpc]
+        public void TargetTradeStateUpdated(NetworkConnectionToClient target, string stateJson)
+        {
+            KaplaoGames.UI.KaplaoTradeUi.UpdateState(stateJson);
+        }
+
+        [TargetRpc]
+        public void TargetTradeCompleted(
+            NetworkConnectionToClient target,
+            bool success,
+            string summaryText,
+            long newBalance,
+            string[] ownedSkinIds,
+            string equippedNicknamePreset)
+        {
+            KaplaoGames.UI.KaplaoTradeUi.HandleCompleted(
+                success,
+                summaryText,
+                newBalance,
+                ownedSkinIds,
+                equippedNicknamePreset);
+        }
+
+        [TargetRpc]
+        public void TargetTradeClosed(NetworkConnectionToClient target, string reason)
+        {
+            KaplaoGames.UI.KaplaoTradeUi.HandleClosed(reason);
+        }
+
         void OnRoleChanged(PlayerRole oldRole, PlayerRole newRole)
         {
             UpdateObjectName();

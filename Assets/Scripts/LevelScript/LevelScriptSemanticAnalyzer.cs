@@ -487,6 +487,14 @@ namespace KaplaoGames.LevelScript
                     CheckFloat(uiNode.Duration, linked, modulePath, scopes, source, isLocal);
                     CheckString(uiNode.HexColor, linked, modulePath, scopes, source, isLocal);
                     break;
+                case GiveCoinsNode giveCoins:
+                    if (isLocal)
+                        throw SemanticError(source, -1, "'giveCoins' is server-only and cannot be used in local scripts (.lks).", modulePath);
+                    CheckGameObject(giveCoins.Player, linked, modulePath, scopes, source, isLocal);
+                    CheckInt(giveCoins.Amount, linked, modulePath, scopes, source, isLocal);
+                    if (giveCoins.Reason != null)
+                        CheckString(giveCoins.Reason, linked, modulePath, scopes, source, isLocal);
+                    break;
 
                 case SendToServerNode sendToServer:
                     if (!isLocal)

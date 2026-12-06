@@ -61,6 +61,8 @@ namespace KaplaoGames.DedicatedServer
 
             EnsureComponent<DedicatedServerMainThreadDispatcher>();
             EnsureComponent<DedicatedServerAutoSave>();
+            EnsureComponent<DedicatedServerEconomyService>();
+            EnsureComponent<DedicatedServerTradeManager>();
             EnsureComponent<DedicatedServerWebPanel>();
 
             DedicatedServerLogBuffer.LogInfo(

@@ -124,6 +124,19 @@ namespace KaplaoGames.UI.Animation
             textRect.offsetMax = new Vector2(-18f, 0f);
 
             messageLabel = textObj.GetComponent<TextMeshProUGUI>();
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            if (parentCanvas != null)
+            {
+                TextMeshProUGUI[] tmps = parentCanvas.GetComponentsInChildren<TextMeshProUGUI>(true);
+                for (int i = 0; i < tmps.Length; i++)
+                {
+                    if (tmps[i] != null && tmps[i] != messageLabel && tmps[i].font != null)
+                    {
+                        messageLabel.font = tmps[i].font;
+                        break;
+                    }
+                }
+            }
             messageLabel.fontSize = 15f;
             messageLabel.alignment = TextAlignmentOptions.Center;
             messageLabel.color = Color.white;

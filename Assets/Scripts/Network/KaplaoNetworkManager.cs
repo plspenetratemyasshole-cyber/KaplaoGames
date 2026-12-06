@@ -467,6 +467,8 @@ namespace KaplaoGames.Network
                     ownershipVerified);
 
                 currentPlayer.TargetCacheVerifiedNicknamePreset(conn, verifiedPreset);
+                if (verifyResult.KapCoins.HasValue)
+                    currentPlayer.TargetSyncEconomyBalance(conn, verifyResult.KapCoins.Value);
                 currentPlayer.nicknamePresetStyleVersion++;
 
                 Debug.Log(
@@ -894,6 +896,8 @@ namespace KaplaoGames.Network
 
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
+            DedicatedServerTradeManager.Instance?.ServerHandleDisconnect(conn);
+
             if (IsDedicatedServerMode && conn != null)
             {
                 string nick = conn.identity != null && conn.identity.TryGetComponent(out NetworkPlayer np)

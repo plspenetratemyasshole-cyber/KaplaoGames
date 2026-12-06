@@ -33,7 +33,7 @@ namespace KaplaoGames.LevelScript
             "setHitboxSize", "hitboxSize", "setHitboxOffset", "hitboxOffset", "setHitboxTrigger", "hitboxTrigger", "setHitboxBounce", "hitboxBounce", "setHitboxFriction", "hitboxFriction",
             "destroySprite", "setSpriteFlip", "setSortingOrder", "setSpriteAlpha", "setSpriteColor",
             "setGravity", "setTimeScale", "setTile", "removeTile", "hasTile",
-            "showBanner", "showTimer", "onClientEvent", "onServerEvent", "sendToServer", "sendToClient", "sendToAllClients", "localPlayer", "Network"
+            "showBanner", "showTimer", "giveCoins", "onClientEvent", "onServerEvent", "sendToServer", "sendToClient", "sendToAllClients", "localPlayer", "Network"
         };
 
         static readonly HashSet<string> LiteralKeywords = new(StringComparer.OrdinalIgnoreCase)
@@ -76,7 +76,7 @@ namespace KaplaoGames.LevelScript
             "setHitboxSize", "hitboxSize", "setHitboxOffset", "hitboxOffset", "setHitboxTrigger", "hitboxTrigger", "setHitboxBounce", "hitboxBounce", "setHitboxFriction", "hitboxFriction",
             "destroySprite", "setSpriteFlip", "setSortingOrder", "setSpriteAlpha", "setSpriteColor",
             "setGravity", "setTimeScale", "setTile", "removeTile", "hasTile",
-            "showBanner", "showTimer", "onClientEvent", "onServerEvent", "sendToServer", "sendToClient", "sendToAllClients", "localPlayer", "Network"
+            "showBanner", "showTimer", "giveCoins", "onClientEvent", "onServerEvent", "sendToServer", "sendToClient", "sendToAllClients", "localPlayer", "Network"
         };
 
         static readonly Regex DeclarationRegex = new(
@@ -183,6 +183,7 @@ namespace KaplaoGames.LevelScript
                 ["removeat"] = new[] { "index" },
                 ["clear"] = System.Array.Empty<string>(),
                 ["showtimer"] = new[] { "seconds", "label" },
+                ["givecoins"] = new[] { "player", "amount", "reason" },
 
                 ["background.clear"] = Array.Empty<string>(),
                 ["background.reset"] = Array.Empty<string>(),

@@ -154,6 +154,49 @@ namespace KaplaoGames.Editor
                 SceneUiBinderUtility.MarkDirty(browseUi, scene);
             }
 
+            KaplaoShopUi shopUi = canvas.GetComponentInChildren<KaplaoShopUi>(true);
+            if (shopUi != null)
+            {
+                SerializedObject shopSer = new SerializedObject(shopUi);
+                Button shopBtn = SceneUiBinderUtility.GetComponentOnPath<Button>(root, "MainPanel/MainMenuButtonsGroup/ShopButton") ??
+                                 SceneUiBinderUtility.GetComponentOnPath<Button>(root, "MainPanel/ShopButton");
+                Transform shopPanelT = SceneUiBinderUtility.FindRelative(root, "ShopPanel");
+
+                SceneUiBinderUtility.SetObject(shopSer, "shopButton", shopBtn, report, "KaplaoShopUi/shopButton");
+                SceneUiBinderUtility.SetObject(shopSer, "panelRoot", shopPanelT?.gameObject, report, "KaplaoShopUi/ShopPanel");
+                if (shopPanelT != null)
+                {
+                    SceneUiBinderUtility.SetObject(shopSer, "balanceLabel",
+                        SceneUiBinderUtility.GetComponentOnPath<TextMeshProUGUI>(shopPanelT, "Header/BalancePill/BalanceText"), report, "ShopPanel/BalanceText");
+                    SceneUiBinderUtility.SetObject(shopSer, "refreshButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "Header/RefreshButton"), report, "ShopPanel/RefreshButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "closeButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "Header/CloseButton"), report, "ShopPanel/CloseButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "tabsRow",
+                        SceneUiBinderUtility.FindRelative(shopPanelT, "TabsRow")?.gameObject, report, "ShopPanel/TabsRow");
+                    SceneUiBinderUtility.SetObject(shopSer, "tabShopButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "TabsRow/TabShopButton"), report, "ShopPanel/TabShopButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "tabInventoryButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "TabsRow/TabInventoryButton"), report, "ShopPanel/TabInventoryButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "tabRewardsButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "TabsRow/TabRewardsButton"), report, "ShopPanel/TabRewardsButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "tabMarketButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "TabsRow/TabMarketButton"), report, "ShopPanel/TabMarketButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "scrollRect",
+                        SceneUiBinderUtility.GetComponentOnPath<ScrollRect>(shopPanelT, "ShopScrollView"), report, "ShopPanel/ShopScrollView");
+                    SceneUiBinderUtility.SetObject(shopSer, "listContent",
+                        SceneUiBinderUtility.FindRelative(shopPanelT, "ShopScrollView/Viewport/Content"), report, "ShopPanel/Content");
+                    SceneUiBinderUtility.SetObject(shopSer, "guestNoticeRoot",
+                        SceneUiBinderUtility.FindRelative(shopPanelT, "GuestNoticePanel")?.gameObject, report, "ShopPanel/GuestNoticePanel");
+                    SceneUiBinderUtility.SetObject(shopSer, "guestSignInButton",
+                        SceneUiBinderUtility.GetComponentOnPath<Button>(shopPanelT, "GuestNoticePanel/SignInButton"), report, "ShopPanel/SignInButton");
+                    SceneUiBinderUtility.SetObject(shopSer, "statusLabel",
+                        SceneUiBinderUtility.GetComponentOnPath<TextMeshProUGUI>(shopPanelT, "StatusLabel"), report, "ShopPanel/StatusLabel");
+                }
+                shopSer.ApplyModifiedPropertiesWithoutUndo();
+                SceneUiBinderUtility.MarkDirty(shopUi, scene);
+            }
+
             Debug.Log(report.ToString());
         }
     }

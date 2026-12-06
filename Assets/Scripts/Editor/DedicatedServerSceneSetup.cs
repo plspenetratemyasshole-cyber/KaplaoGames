@@ -5,6 +5,7 @@ using KaplaoGames.Shared;
 using kcp2k;
 using Mirror;
 using UnityEditor;
+using UnityEditor.Build.Player;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -305,6 +306,53 @@ namespace KaplaoGames.Editor
                 throw new System.InvalidOperationException("DedicatedServerCommands /help check failed.");
 
             Debug.Log($"[Stage5Verify] PASS 4: SubtargetSupport(Win64={winServerSupported}, Linux64={linuxServerSupported}). All Stage 5 checks PASSED!");
+        }
+
+        [MenuItem("Kaplao/Server/Verify Client + Server Script Compilation")]
+        public static void VerifyClientAndServerCompileBatch()
+        {
+            const string tempBaseDir = "Library/KaplaoCompileCheck";
+            try
+            {
+                CompileVariant("Client_Win64", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, null, tempBaseDir + "/client_win64");
+                CompileVariant("Server_Win64_KAPLAO_SERVER", BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, new[] { "KAPLAO_SERVER" }, tempBaseDir + "/server_win64");
+
+                if (BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+                    CompileVariant("Client_Android", BuildTarget.Android, BuildTargetGroup.Android, null, tempBaseDir + "/client_android");
+
+                Debug.Log("[CompileVerify] All Client + KAPLAO_SERVER script compilations SUCCEEDED with 0 errors.");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(tempBaseDir))
+                    System.IO.Directory.Delete(tempBaseDir, recursive: true);
+            }
+        }
+
+        static void CompileVariant(
+            string label,
+            BuildTarget target,
+            BuildTargetGroup group,
+            string[] extraDefines,
+            string outputFolder)
+        {
+            if (System.IO.Directory.Exists(outputFolder))
+                System.IO.Directory.Delete(outputFolder, recursive: true);
+            System.IO.Directory.CreateDirectory(outputFolder);
+
+            var settings = new ScriptCompilationSettings
+            {
+                target = target,
+                group = group,
+                extraScriptingDefines = extraDefines,
+                options = ScriptCompilationOptions.None
+            };
+
+            ScriptCompilationResult result = PlayerBuildInterface.CompilePlayerScripts(settings, outputFolder);
+            if (result.assemblies == null || result.assemblies.Count == 0)
+                throw new System.InvalidOperationException($"[CompileVerify] Compilation FAILED for {label}.");
+
+            Debug.Log($"[CompileVerify] PASS {label}: compiled {result.assemblies.Count} assemblies cleanly.");
         }
 
         static System.Collections.Generic.Dictionary<string, long> CaptureDirectorySnapshot(string rootDir)

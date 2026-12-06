@@ -140,6 +140,9 @@ namespace KaplaoGames.DedicatedServer
                 case "mod":
                     return HandleMod(args);
 
+                case "give_coins":
+                    return HandleGiveCoins(args);
+
                 case "script":
                     return HandleScript(args);
 
@@ -171,6 +174,7 @@ namespace KaplaoGames.DedicatedServer
                 "  /unbanip <ip>      - Unban IP address\n" +
                 "  /kaplao <nick>     - Toggle player role between Runner and Kaplao\n" +
                 "  /mod <nick>        - Toggle player moderator status\n" +
+                "  /give_coins <nick> <amount> [reason] - Grant KapCoins to a player\n" +
                 "  /script start|stop|status - Control level script\n" +
                 "  /world <name>      - Save current world and switch to <name>\n" +
                 "  /stop              - Save, disconnect clients, and stop server";
@@ -356,6 +360,29 @@ namespace KaplaoGames.DedicatedServer
             bool nextState = !target.isModerator;
             LevelSessionServer.Instance.ServerSetModeratorForId(target.displayName, nextState);
             return $"Moderator status for '{target.displayName}' set to {(nextState ? "ON" : "OFF")}.";
+        }
+
+        static string HandleGiveCoins(string rawArgs)
+        {
+            if (string.IsNullOrWhiteSpace(rawArgs))
+                return "Usage: /give_coins <nick> <amount> [reason]";
+
+            string[] parts = rawArgs.Split(new[] { ' ' }, 3, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2)
+                return "Usage: /give_coins <nick> <amount> [reason]";
+
+            string nick = parts[0].Trim();
+            if (!int.TryParse(parts[1], out int amount) || amount <= 0 || amount > 10000)
+                return "Amount must be a whole number between 1 and 10000.";
+
+            string reason = parts.Length >= 3 ? parts[2].Trim() : "Console reward";
+
+            if (DedicatedServerEconomyService.Instance == null)
+                return "DedicatedServerEconomyService is not active (requires Dedicated Server mode).";
+
+            NetworkPlayer target = NetworkServer.active ? FindPlayerByNickname(nick) : null;
+            DedicatedServerEconomyService.Instance.TryGrantAdminCoins(target, nick, amount, reason, out string status);
+            return status;
         }
 
         static string HandleScript(string sub)

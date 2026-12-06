@@ -23,6 +23,7 @@ export default function AccountPage() {
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [balance, setBalance] = useState<number | null>(null);
 
   const loadMe = useCallback(async (authToken: string) => {
     const response = await fetch("/api/me", {
@@ -43,6 +44,20 @@ export default function AccountPage() {
     } else {
       // Not an admin — make sure no stale admin token lingers
       localStorage.removeItem("kaplao.admin.token");
+    }
+
+    try {
+      const econRes = await fetch("/api/economy/me", {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (econRes.ok) {
+        const econ = await econRes.json().catch(() => null);
+        if (econ && typeof econ.balance === "number") {
+          setBalance(econ.balance);
+        }
+      }
+    } catch {
+      // Optional wallet preview
     }
   }, []);
 
@@ -149,6 +164,7 @@ export default function AccountPage() {
         isSignedIn={true} 
         nickname={nickname}
         isSuperAdmin={isSuperAdmin}
+        balance={balance}
         onSignOut={signOut}
       />
       <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
@@ -156,11 +172,32 @@ export default function AccountPage() {
           <Typography.Title level={2} style={{ marginTop: 0, marginBottom: 8 }}>
             Account
           </Typography.Title>
-          <Typography.Paragraph type="secondary" style={{ marginBottom: 24 }}>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
             Signed in as <b>{nickname}</b>
             <br />
             {email}
           </Typography.Paragraph>
+
+          <Card
+            size="small"
+            style={{
+              marginBottom: 18,
+              background: "linear-gradient(135deg, rgba(245,158,11,0.12), rgba(56,189,248,0.1))",
+              borderColor: "rgba(245,158,11,0.45)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ fontSize: 12, opacity: 0.78 }}>Кошелёк KapCoins</div>
+                <div style={{ fontSize: 22, fontWeight: 800, color: "#F59E0B" }}>
+                  🪙 {balance !== null ? `${balance.toLocaleString("ru-RU")} KC` : "— KC"}
+                </div>
+              </div>
+              <Link href="/shop">
+                <Button type="primary">Магазин и Награды</Button>
+              </Link>
+            </div>
+          </Card>
 
           {error ? <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} /> : null}
 

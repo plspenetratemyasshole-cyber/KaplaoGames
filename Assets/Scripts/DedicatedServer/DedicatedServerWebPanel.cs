@@ -530,6 +530,7 @@ namespace KaplaoGames.DedicatedServer
             {
                 DedicatedServerConfig copy = (runtime.ActiveConfig ?? new DedicatedServerConfig()).Clone();
                 copy.webPanelPassword = string.Empty; // Never echo secret back on GET.
+                copy.gameServerSecret = string.Empty;
                 return new RouteResponse
                 {
                     StatusCode = 200,
@@ -537,6 +538,8 @@ namespace KaplaoGames.DedicatedServer
                     {
                         ok = true,
                         hasPassword = HasPasswordConfigured(),
+                        hasGameServerSecret = DedicatedServerEconomyService.Instance != null &&
+                                              !string.IsNullOrWhiteSpace(DedicatedServerEconomyService.Instance.ResolveGameServerSecret()),
                         config = copy
                     }
                 };
@@ -586,6 +589,27 @@ namespace KaplaoGames.DedicatedServer
                         next.webPanelPassword = newPass;
                 }
 
+                if (body.TryGetValue("gameServerSecret", out JToken tGameSecret))
+                {
+                    string newSecret = tGameSecret.Value<string>();
+                    if (!string.IsNullOrEmpty(newSecret))
+                        next.gameServerSecret = newSecret.Trim();
+                }
+
+                if (body.TryGetValue("websiteUrl", out JToken tWebsiteUrl))
+                    next.websiteUrl = tWebsiteUrl.Type == JTokenType.Null ? string.Empty : (tWebsiteUrl.Value<string>() ?? string.Empty);
+
+                if (body.TryGetValue("economyRewardsEnabled", out JToken tEconEnabled) && tEconEnabled.Type != JTokenType.Null)
+                    next.economyRewardsEnabled = tEconEnabled.Value<bool>();
+                if (body.TryGetValue("playtimeRewardCoins", out JToken tPlayCoins) && tPlayCoins.Type != JTokenType.Null)
+                    next.playtimeRewardCoins = Mathf.Clamp(tPlayCoins.Value<int>(), 0, 500);
+                if (body.TryGetValue("playtimeRewardIntervalMinutes", out JToken tPlayInt) && tPlayInt.Type != JTokenType.Null)
+                    next.playtimeRewardIntervalMinutes = Mathf.Clamp(tPlayInt.Value<int>(), 1, 1440);
+                if (body.TryGetValue("maxScriptCoinsPerPlayerPerHour", out JToken tMaxScript) && tMaxScript.Type != JTokenType.Null)
+                    next.maxScriptCoinsPerPlayerPerHour = Mathf.Clamp(tMaxScript.Value<int>(), 0, 10000);
+                if (body.TryGetValue("tradingEnabled", out JToken tTradeEnabled) && tTradeEnabled.Type != JTokenType.Null)
+                    next.tradingEnabled = tTradeEnabled.Value<bool>();
+
                 bool netRestartNeeded = current.port != next.port ||
                                         !string.Equals(current.transport, next.transport, StringComparison.OrdinalIgnoreCase);
 
@@ -623,6 +647,7 @@ namespace KaplaoGames.DedicatedServer
                             role = np.role.ToString(),
                             isAdmin = np.isAdmin,
                             isModerator = np.isModerator,
+                            isVerified = !string.IsNullOrWhiteSpace(np.accountEmail),
                             ip,
                             pingMs
                         });
@@ -647,10 +672,24 @@ namespace KaplaoGames.DedicatedServer
             {
                 JObject body = ParseJsonObject(rawBody);
                 string action = (body["action"]?.Value<string>() ?? string.Empty).Trim().ToLowerInvariant();
-                uint netId = body["netId"] != null ? body["netId"].Value<uint>() : 0u;
+                uint netId = body["netId"] != null && body["netId"].Type != JTokenType.Null ? body["netId"].Value<uint>() : 0u;
                 string targetStr = body["target"]?.Value<string>() ?? string.Empty;
+                int? amount = null;
+                if (body.TryGetValue("amount", out JToken amountToken) && amountToken != null && amountToken.Type != JTokenType.Null)
+                {
+                    if (!int.TryParse(amountToken.ToString(), out int parsedAmount))
+                    {
+                        return new RouteResponse
+                        {
+                            StatusCode = 400,
+                            Body = new { ok = false, error = "Amount must be a valid integer between 1 and 10000 KC." }
+                        };
+                    }
+                    amount = parsedAmount;
+                }
+                string reason = body["reason"]?.Value<string>() ?? string.Empty;
 
-                return HandlePlayerAction(action, netId, targetStr);
+                return HandlePlayerAction(action, netId, targetStr, amount, reason);
             }
 
             if (method == "POST" && path == "/api/console")
@@ -664,7 +703,7 @@ namespace KaplaoGames.DedicatedServer
             return new RouteResponse { StatusCode = 404, Body = new { ok = false, error = "Endpoint not found." } };
         }
 
-        static RouteResponse HandlePlayerAction(string action, uint netId, string targetStr)
+        static RouteResponse HandlePlayerAction(string action, uint netId, string targetStr, int? amount = null, string reason = "")
         {
             if (!NetworkServer.active || LevelSessionServer.Instance == null)
                 return new RouteResponse { StatusCode = 400, Body = new { ok = false, error = "Server is not running." } };
@@ -744,6 +783,43 @@ namespace KaplaoGames.DedicatedServer
                     bool nextMod = !target.isModerator;
                     LevelSessionServer.Instance.ServerSetModeratorForId(target.displayName, nextMod);
                     return new RouteResponse { StatusCode = 200, Body = new { ok = true, message = $"Moderator for '{target.displayName}': {(nextMod ? "ON" : "OFF")}." } };
+                }
+
+                case "give_coins":
+                {
+                    if (DedicatedServerEconomyService.Instance == null)
+                        return new RouteResponse { StatusCode = 500, Body = new { ok = false, error = "Economy service unavailable." } };
+
+                    int coins;
+                    if (!amount.HasValue)
+                    {
+                        coins = 50;
+                    }
+                    else if (amount.Value <= 0 || amount.Value > 10000)
+                    {
+                        return new RouteResponse
+                        {
+                            StatusCode = 400,
+                            Body = new { ok = false, error = "Amount must be between 1 and 10000 KC." }
+                        };
+                    }
+                    else
+                    {
+                        coins = amount.Value;
+                    }
+
+                    string desc = string.IsNullOrWhiteSpace(reason) ? "Web Panel reward" : reason.Trim();
+                    bool ok = DedicatedServerEconomyService.Instance.TryGrantAdminCoins(
+                        target,
+                        target.displayName,
+                        coins,
+                        desc,
+                        out string msg);
+                    return new RouteResponse
+                    {
+                        StatusCode = ok ? 200 : 400,
+                        Body = new { ok, message = ok ? msg : null, error = ok ? null : msg }
+                    };
                 }
 
                 default:

@@ -1922,6 +1922,13 @@ namespace KaplaoGames.LevelScript
         public StringExpression HexColor;
     }
 
+    public sealed class GiveCoinsNode : LevelScriptNode
+    {
+        public GameObjectExpression Player;
+        public IntExpression Amount;
+        public StringExpression Reason;
+    }
+
     public enum ScriptEventTarget : byte
     {
         ClientEvent, // server listens to this (sent from client via sendToServer)

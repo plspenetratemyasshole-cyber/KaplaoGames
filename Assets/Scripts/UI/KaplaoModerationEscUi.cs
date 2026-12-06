@@ -4,6 +4,7 @@ using KaplaoGames.Client;
 using KaplaoGames.Network;
 using KaplaoGames.Server;
 using KaplaoGames.Shared;
+using KaplaoGames.UI.Theme;
 using Mirror;
 using TMPro;
 using UnityEngine;
@@ -256,7 +257,8 @@ namespace KaplaoGames.UI
                 return string.Compare(a.displayName, b.displayName, StringComparison.OrdinalIgnoreCase);
             });
 
-            string fingerprint = BuildPlayersFingerprint(players, canModerate);
+            bool isLoggedIn = PlayerSession.IsLoggedIn;
+            string fingerprint = BuildPlayersFingerprint(players, canModerate, isHost, isLoggedIn);
             if (fingerprint == lastPlayersFingerprint && CountActiveRows() == players.Count)
                 return;
 
@@ -356,10 +358,13 @@ namespace KaplaoGames.UI
             }
         }
 
-        static string BuildPlayersFingerprint(List<NetworkPlayer> players, bool canModerate)
+        static string BuildPlayersFingerprint(List<NetworkPlayer> players, bool canModerate, bool isHost, bool isLoggedIn)
         {
             var sb = new System.Text.StringBuilder(players.Count * 48);
-            sb.Append(canModerate ? '1' : '0').Append('|');
+            sb.Append(canModerate ? '1' : '0')
+                .Append(isHost ? '1' : '0')
+                .Append(isLoggedIn ? '1' : '0')
+                .Append('|');
             for (int i = 0; i < players.Count; i++)
             {
                 NetworkPlayer np = players[i];
@@ -401,6 +406,7 @@ namespace KaplaoGames.UI
                 NicknameStyle.Apply(nameLabel, np.accountEmail, np.nicknamePreset);
             }
 
+            Button tradeBtn = FindChildButton(row.transform, "TradeButton");
             Button kaplaoBtn = FindChildButton(row.transform, "KaplaoButton");
             Button modBtn = FindChildButton(row.transform, "ModButton");
             Button kickBtn = FindChildButton(row.transform, "KickButton");
@@ -409,11 +415,27 @@ namespace KaplaoGames.UI
 
             bool isBrowsePlay = WorldSession.IsBrowsePlaySession ||
                                 (LevelSessionServer.Instance != null && LevelSessionServer.Instance.isBrowsePlaySession);
+            bool showTrade = !isSelf && !isHost && NetworkClient.isConnected && PlayerSession.IsLoggedIn;
+            SetButtonVisible(tradeBtn, showTrade);
             SetButtonVisible(kaplaoBtn, canModerate && !isBrowsePlay);
             SetButtonVisible(modBtn, canModerate);
             SetButtonVisible(kickBtn, canModerate && !isSelf);
             SetButtonVisible(banBtn, canModerate && !isSelf);
             SetButtonVisible(banIpBtn, canModerate && !isSelf);
+
+            if (tradeBtn != null)
+            {
+                SetButtonLabel(tradeBtn, "Трейд");
+                if (nameLabel != null && nameLabel.font != null)
+                {
+                    TextMeshProUGUI tradeText = tradeBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
+                    if (tradeText != null)
+                        tradeText.font = nameLabel.font;
+                }
+                KaplaoUiStyler.StyleButton(tradeBtn, KaplaoButtonVariant.Primary, forceReplaceSprite: true);
+                tradeBtn.onClick.RemoveAllListeners();
+                tradeBtn.onClick.AddListener(() => OnTradeClicked(netId));
+            }
 
             if (kaplaoBtn != null)
             {
@@ -604,6 +626,16 @@ namespace KaplaoGames.UI
             }
             else
                 KaplaoNetworkManager.Instance.TryPromoteRunnerToKaplao(netId, actorNetId: localNetId);
+        }
+
+        void OnTradeClicked(uint targetNetId)
+        {
+            if (localNetworkPlayer == null || targetNetId == 0)
+                return;
+
+            FindFirstObjectByType<PauseMenuUI>()?.ResumeFromExternal();
+            FindFirstObjectByType<RunnerPauseMenuUI>()?.ResumeFromExternal();
+            localNetworkPlayer.CmdRequestTrade(targetNetId);
         }
 
         void OnModClicked(

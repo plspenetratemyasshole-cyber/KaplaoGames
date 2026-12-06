@@ -181,7 +181,7 @@ namespace KaplaoGames.Client
                 return;
             }
 
-            if (PauseCursorState.IsPauseOpen)
+            if (PauseCursorState.IsPauseOpen || KaplaoTradeUi.IsTradeModalOpen)
             {
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
@@ -224,7 +224,7 @@ namespace KaplaoGames.Client
 
             KaplaoCursorInput input = ReadCursorInput();
             LocalWorldPosition = input.worldPosition;
-            if (KaplaoExecutorEditorUi.BlocksCreateHud)
+            if (KaplaoExecutorEditorUi.BlocksCreateHud || KaplaoTradeUi.IsTradeModalOpen)
             {
                 ApplySystemCursorVisibility();
                 return;
@@ -1025,6 +1025,9 @@ namespace KaplaoGames.Client
 
         static bool IsUiBlockingGameInput()
         {
+            if (KaplaoTradeUi.IsTradeModalOpen)
+                return true;
+
             if (MobileInputState.HasAnyUiPointer())
                 return true;
 
@@ -1054,7 +1057,7 @@ namespace KaplaoGames.Client
 
         static bool IsTextInputFocused()
         {
-            if (KaplaoModeratedChatUi.IsChatInputFocused)
+            if (KaplaoModeratedChatUi.IsChatInputFocused || KaplaoTradeUi.IsTradeModalOpen)
                 return true;
 
             if (EventSystem.current == null)

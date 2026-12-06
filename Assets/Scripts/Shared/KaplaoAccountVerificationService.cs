@@ -25,6 +25,8 @@ namespace KaplaoGames.Shared
             public bool CanDeleteLevels;
             public string NicknamePreset;
             public string[] OwnedSkinIds = Array.Empty<string>();
+            public long? KapCoins;
+            public string[] OwnedNicknamePresets = Array.Empty<string>();
         }
 
         public static IEnumerator VerifyPlayerCoroutine(string authToken, Action<VerifyResult> onComplete)
@@ -133,9 +135,12 @@ namespace KaplaoGames.Shared
                     string.Equals(result.NicknamePreset, "own", StringComparison.OrdinalIgnoreCase))
                     result.NicknamePreset = "none";
                 result.OwnedSkinIds = ExtractJsonStringArray(responseBody, "ownedSkinIds");
+                result.KapCoins = ExtractJsonNullableLong(responseBody, "kapCoins");
+                result.OwnedNicknamePresets = ExtractJsonStringArray(responseBody, "ownedNicknamePresets");
 
+                string kcLabel = result.KapCoins.HasValue ? result.KapCoins.Value.ToString() : "null";
                 Debug.Log(
-                    $"[KaplaoAccountVerification] {result.Email} permission={result.Permission} rights=[{string.Join(",", result.Rights)}] preset={result.NicknamePreset} admin={result.IsAdmin} skins={result.OwnedSkinIds.Length}");
+                    $"[KaplaoAccountVerification] {result.Email} permission={result.Permission} rights=[{string.Join(",", result.Rights)}] preset={result.NicknamePreset} admin={result.IsAdmin} skins={result.OwnedSkinIds.Length} kc={kcLabel}");
             }
         }
 
@@ -264,6 +269,18 @@ namespace KaplaoGames.Shared
                 return false;
 
             return string.Equals(match.Groups[1].Value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static long? ExtractJsonNullableLong(string json, string key)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key))
+                return null;
+
+            var match = Regex.Match(json, $"\"{Regex.Escape(key)}\"\\s*:\\s*(-?\\d+)", RegexOptions.CultureInvariant);
+            if (!match.Success)
+                return null;
+
+            return long.TryParse(match.Groups[1].Value, out long val) ? val : (long?)null;
         }
 
         static string[] ExtractJsonStringArray(string json, string key)

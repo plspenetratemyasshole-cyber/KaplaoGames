@@ -9,7 +9,7 @@ namespace KaplaoGames.UI
 {
     /// <summary>
     /// Player profile badge widget in MainMenu (Top-Right of MainPanel).
-    /// Displays current nickname, avatar / skin icon, and account sign-in status.
+    /// Displays current nickname, avatar / skin icon, account sign-in status, and KapCoins balance pill.
     /// Clicking opens the SettingsPanel.
     /// </summary>
     [DisallowMultipleComponent]
@@ -22,9 +22,12 @@ namespace KaplaoGames.UI
         [SerializeField] TextMeshProUGUI statusLabel;
         [SerializeField] Image statusIndicatorDot;
         [SerializeField] Button badgeButton;
+        [SerializeField] GameObject coinsPillObject;
+        [SerializeField] TextMeshProUGUI coinsLabel;
 
         string lastNickname = string.Empty;
         bool lastSignedIn;
+        long lastBalance = -1;
 
         void Awake()
         {
@@ -42,6 +45,7 @@ namespace KaplaoGames.UI
 
         public void EnsureVisualHierarchy()
         {
+            bool signedIn = IsSignedIn();
             RectTransform rootRect = GetComponent<RectTransform>();
             if (rootRect != null)
             {
@@ -49,7 +53,7 @@ namespace KaplaoGames.UI
                 rootRect.anchorMax = new Vector2(1f, 1f);
                 rootRect.pivot = new Vector2(1f, 1f);
                 rootRect.anchoredPosition = new Vector2(-24f, -86f);
-                rootRect.sizeDelta = new Vector2(230f, 54f);
+                rootRect.sizeDelta = new Vector2(signedIn ? 336f : 236f, 56f);
             }
 
             Image bg = GetComponent<Image>();
@@ -139,7 +143,7 @@ namespace KaplaoGames.UI
             nickRect.anchorMax = new Vector2(1f, 1f);
             nickRect.pivot = new Vector2(0f, 0.5f);
             nickRect.offsetMin = new Vector2(56f, 2f);
-            nickRect.offsetMax = new Vector2(-10f, -6f);
+            nickRect.offsetMax = new Vector2(signedIn ? -114f : -10f, -6f);
 
             nicknameLabel = nickObj.GetComponent<TextMeshProUGUI>();
             nicknameLabel.fontSize = 15.5f;
@@ -167,7 +171,7 @@ namespace KaplaoGames.UI
             scRect.anchorMax = new Vector2(1f, 0.5f);
             scRect.pivot = new Vector2(0f, 0.5f);
             scRect.offsetMin = new Vector2(56f, 6f);
-            scRect.offsetMax = new Vector2(-10f, -2f);
+            scRect.offsetMax = new Vector2(signedIn ? -114f : -10f, -2f);
 
             // Dot
             Transform dotTrans = statusContObj.transform.Find("StatusDot");
@@ -217,12 +221,72 @@ namespace KaplaoGames.UI
             statusLabel.color = new Color(0.58f, 0.64f, 0.72f, 1f);
             statusLabel.alignment = TextAlignmentOptions.MidlineLeft;
             statusLabel.raycastTarget = false;
+
+            // KapCoins Pill
+            Transform pillTrans = transform.Find("CoinsPill");
+            if (pillTrans == null)
+            {
+                coinsPillObject = new GameObject("CoinsPill", typeof(RectTransform), typeof(Image));
+                coinsPillObject.transform.SetParent(transform, false);
+            }
+            else
+            {
+                coinsPillObject = pillTrans.gameObject;
+            }
+
+            RectTransform pillRt = coinsPillObject.GetComponent<RectTransform>();
+            pillRt.anchorMin = new Vector2(1f, 0.5f);
+            pillRt.anchorMax = new Vector2(1f, 0.5f);
+            pillRt.pivot = new Vector2(1f, 0.5f);
+            pillRt.anchoredPosition = new Vector2(-10f, 0f);
+            pillRt.sizeDelta = new Vector2(96f, 28f);
+
+            Image pillImg = coinsPillObject.GetComponent<Image>();
+            pillImg.sprite = KaplaoUiSprites.Pill();
+            pillImg.type = Image.Type.Sliced;
+            pillImg.color = new Color(0x2A / 255f, 0x1F / 255f, 0x0A / 255f, 0.96f);
+            pillImg.raycastTarget = false;
+
+            KaplaoUiStyler.EnsureChildBorder(
+                coinsPillObject.transform,
+                14,
+                1,
+                new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 0.75f));
+
+            Transform coinsTxtTrans = coinsPillObject.transform.Find("CoinsLabel");
+            GameObject coinsTxtObj;
+            if (coinsTxtTrans == null)
+            {
+                coinsTxtObj = new GameObject("CoinsLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+                coinsTxtObj.transform.SetParent(coinsPillObject.transform, false);
+            }
+            else
+            {
+                coinsTxtObj = coinsTxtTrans.gameObject;
+            }
+
+            RectTransform ctRt = coinsTxtObj.GetComponent<RectTransform>();
+            ctRt.anchorMin = Vector2.zero;
+            ctRt.anchorMax = Vector2.one;
+            ctRt.offsetMin = new Vector2(6f, 0f);
+            ctRt.offsetMax = new Vector2(-6f, 0f);
+
+            coinsLabel = coinsTxtObj.GetComponent<TextMeshProUGUI>();
+            coinsLabel.fontSize = 12.5f;
+            coinsLabel.fontStyle = FontStyles.Bold;
+            coinsLabel.color = new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f);
+            coinsLabel.alignment = TextAlignmentOptions.Center;
+            coinsLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            coinsLabel.raycastTarget = false;
+
+            coinsPillObject.SetActive(signedIn);
         }
 
         void OnEnable()
         {
             PlayerSession.NicknamePresetChanged += Refresh;
             KaplaoNicknamePresetCatalog.Changed += Refresh;
+            KaplaoEconomyService.EconomyUpdated += Refresh;
             Refresh();
         }
 
@@ -230,14 +294,16 @@ namespace KaplaoGames.UI
         {
             PlayerSession.NicknamePresetChanged -= Refresh;
             KaplaoNicknamePresetCatalog.Changed -= Refresh;
+            KaplaoEconomyService.EconomyUpdated -= Refresh;
         }
 
         void Update()
         {
             string currentNick = PlayerSession.Nickname ?? string.Empty;
             bool signedIn = IsSignedIn();
+            long bal = KaplaoEconomyService.CachedBalance;
 
-            if (currentNick != lastNickname || signedIn != lastSignedIn)
+            if (currentNick != lastNickname || signedIn != lastSignedIn || bal != lastBalance)
             {
                 Refresh();
             }
@@ -252,12 +318,26 @@ namespace KaplaoGames.UI
             lastNickname = nick;
             bool signedIn = IsSignedIn();
             lastSignedIn = signedIn;
+            long balance = KaplaoEconomyService.CachedBalance;
+            lastBalance = balance;
+
+            RectTransform rootRect = GetComponent<RectTransform>();
+            if (rootRect != null)
+                rootRect.sizeDelta = new Vector2(signedIn ? 336f : 236f, 56f);
 
             if (nicknameLabel != null)
             {
+                RectTransform nickRt = nicknameLabel.GetComponent<RectTransform>();
+                if (nickRt != null)
+                    nickRt.offsetMax = new Vector2(signedIn ? -114f : -10f, -6f);
+
                 nicknameLabel.text = nick;
                 NicknameStyle.Apply(nicknameLabel, PlayerSession.AccountEmail, PlayerSession.CachedNicknamePreset);
             }
+
+            Transform sc = transform.Find("StatusContainer");
+            if (sc != null && sc.TryGetComponent(out RectTransform scRt))
+                scRt.offsetMax = new Vector2(signedIn ? -114f : -10f, -2f);
 
             if (avatarLetterText != null)
                 avatarLetterText.text = nick.Length > 0 ? nick.Substring(0, 1).ToUpperInvariant() : "G";
@@ -266,8 +346,8 @@ namespace KaplaoGames.UI
             {
                 statusLabel.text = signedIn ? "Signed in" : "Guest • Sign in";
                 statusLabel.color = signedIn
-                    ? new Color(0.20f, 0.83f, 0.60f, 1f) // #34D399 Emerald
-                    : new Color(0.58f, 0.64f, 0.72f, 1f); // #94A3B8 Slate
+                    ? new Color(0.20f, 0.83f, 0.60f, 1f)
+                    : new Color(0.58f, 0.64f, 0.72f, 1f);
             }
 
             if (statusIndicatorDot != null)
@@ -275,6 +355,13 @@ namespace KaplaoGames.UI
                 statusIndicatorDot.color = signedIn
                     ? new Color(0.20f, 0.83f, 0.60f, 1f)
                     : new Color(0.39f, 0.45f, 0.55f, 1f);
+            }
+
+            if (coinsPillObject != null)
+            {
+                coinsPillObject.SetActive(signedIn);
+                if (coinsLabel != null && signedIn)
+                    coinsLabel.text = KaplaoEconomyService.FormatKc(balance);
             }
         }
 

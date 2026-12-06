@@ -67,7 +67,10 @@ namespace KaplaoGames.Editor
 
             Transform mainPanel = canvas.transform.Find("MainPanel");
             if (mainPanel != null)
+            {
                 EnsureProfileBadge(mainPanel);
+                EnsureShopUi(canvas, mainPanel);
+            }
 
             // 1. BASE STYLING FIRST (force replace procedural sprites on standard elements)
             KaplaoUiStyler.StyleHierarchy(canvas.transform, forceReplaceSprites: true);
@@ -84,6 +87,7 @@ namespace KaplaoGames.Editor
             AttachPanelAnimator(canvas.transform.Find("DeleteWorldConfirmPanel/DialogBox") ?? canvas.transform.Find("DeleteWorldConfirmPanel"), PanelAnimStyle.PopScale);
             AttachPanelAnimator(canvas.transform.Find("BrowseLevelsPanel"), PanelAnimStyle.PopScale);
             AttachPanelAnimator(canvas.transform.Find("BrowseLevelsPanel/BrowseDeleteConfirmPanel"), PanelAnimStyle.PopScale);
+            AttachPanelAnimator(canvas.transform.Find("ShopPanel"), PanelAnimStyle.PopScale);
 
             // Cleanups: remove button glows, refresh shadows, clear scroll viewports
             RemoveAllButtonGlows(canvas.transform);
@@ -103,6 +107,7 @@ namespace KaplaoGames.Editor
             SetPanelActive(canvas.transform.Find("NicknamePanel"), false);
             SetPanelActive(canvas.transform.Find("DeleteWorldConfirmPanel"), false);
             SetPanelActive(canvas.transform.Find("BrowseLevelsPanel"), false);
+            SetPanelActive(canvas.transform.Find("ShopPanel"), false);
             SetPanelActive(canvas.transform.Find("KaplaoUiToastRoot"), false);
 
             Transform worldTmpl = canvas.transform.Find("SinglePlayerPanel/WorldScrollView/Viewport/Content/WorldEntryTemplate");
@@ -287,6 +292,267 @@ namespace KaplaoGames.Editor
             }
         }
 
+        static void EnsureShopUi(Canvas canvas, Transform mainPanel)
+        {
+            if (canvas == null || mainPanel == null)
+                return;
+
+            if (canvas.GetComponent<KaplaoShopUi>() == null)
+                canvas.gameObject.AddComponent<KaplaoShopUi>();
+
+            // ShopButton (placed into MainMenuButtonsGroup during PolishMainMenuPanels)
+            Transform group = mainPanel.Find("MainMenuButtonsGroup");
+            Transform shopBtnT = (group != null ? group.Find("ShopButton") : null) ?? mainPanel.Find("ShopButton");
+            if (shopBtnT == null)
+            {
+                GameObject btnObj = new GameObject("ShopButton", typeof(RectTransform), typeof(Image), typeof(Button));
+                btnObj.transform.SetParent(group != null ? group : mainPanel, false);
+                GameObject txtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+                txtObj.transform.SetParent(btnObj.transform, false);
+                TextMeshProUGUI tmp = txtObj.GetComponent<TextMeshProUGUI>();
+                tmp.text = "Shop & Rewards";
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.color = Color.white;
+                tmp.raycastTarget = false;
+            }
+            else
+            {
+                TextMeshProUGUI tmp = shopBtnT.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (tmp != null && string.IsNullOrWhiteSpace(tmp.text))
+                    tmp.text = "Shop & Rewards";
+            }
+
+            // ShopPanel
+            Transform existingPanel = canvas.transform.Find("ShopPanel");
+            if (existingPanel != null)
+            {
+                Transform existingTabsRow = existingPanel.Find("TabsRow");
+                if (existingTabsRow != null && existingTabsRow.Find("TabMarketButton") == null)
+                {
+                    Button mktBtn = CreateEditorButton(
+                        existingTabsRow,
+                        "TabMarketButton",
+                        "Маркетплейс",
+                        Vector2.zero,
+                        new Vector2(180f, 40f),
+                        new Vector2(0.5f, 0.5f));
+                    TextMeshProUGUI refTmp = existingTabsRow.Find("TabShopButton/Text")?.GetComponent<TextMeshProUGUI>() ??
+                                             existingPanel.Find("Header/BalancePill/BalanceText")?.GetComponent<TextMeshProUGUI>() ??
+                                             canvas.GetComponentInChildren<TextMeshProUGUI>(true);
+                    TextMeshProUGUI mktTmp = mktBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
+                    if (refTmp != null && refTmp.font != null && mktTmp != null)
+                        mktTmp.font = refTmp.font;
+                }
+                return;
+            }
+
+            GameObject panel = new GameObject("ShopPanel", typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(canvas.transform, false);
+            RectTransform pRt = panel.GetComponent<RectTransform>();
+            pRt.anchorMin = new Vector2(0.5f, 0.5f);
+            pRt.anchorMax = new Vector2(0.5f, 0.5f);
+            pRt.pivot = new Vector2(0.5f, 0.5f);
+            pRt.anchoredPosition = Vector2.zero;
+            pRt.sizeDelta = new Vector2(820f, 650f);
+
+            // Header
+            GameObject header = new GameObject("Header", typeof(RectTransform));
+            header.transform.SetParent(panel.transform, false);
+            RectTransform hRt = header.GetComponent<RectTransform>();
+            hRt.anchorMin = new Vector2(0f, 1f);
+            hRt.anchorMax = new Vector2(1f, 1f);
+            hRt.pivot = new Vector2(0.5f, 1f);
+            hRt.offsetMin = new Vector2(24f, -64f);
+            hRt.offsetMax = new Vector2(-24f, -14f);
+
+            CreateEditorTmp(header.transform, "Title", "KapCoins Shop", 24f, FontStyles.Bold,
+                new Vector2(0f, 0f), new Vector2(0.45f, 1f), Vector2.zero, Vector2.zero, TextAlignmentOptions.MidlineLeft);
+
+            GameObject pill = new GameObject("BalancePill", typeof(RectTransform), typeof(Image));
+            pill.transform.SetParent(header.transform, false);
+            RectTransform pillRt = pill.GetComponent<RectTransform>();
+            pillRt.anchorMin = new Vector2(1f, 0.5f);
+            pillRt.anchorMax = new Vector2(1f, 0.5f);
+            pillRt.pivot = new Vector2(1f, 0.5f);
+            pillRt.anchoredPosition = new Vector2(-216f, 0f);
+            pillRt.sizeDelta = new Vector2(146f, 34f);
+
+            TextMeshProUGUI balTxt = CreateEditorTmp(pill.transform, "BalanceText", "0 KC", 15f, FontStyles.Bold,
+                Vector2.zero, Vector2.one, new Vector2(10f, 0f), new Vector2(-10f, 0f), TextAlignmentOptions.Center);
+            balTxt.color = new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f);
+
+            CreateEditorButton(header.transform, "RefreshButton", "Refresh", new Vector2(-108f, 0f), new Vector2(96f, 34f), new Vector2(1f, 0.5f));
+            CreateEditorButton(header.transform, "CloseButton", "Close", new Vector2(0f, 0f), new Vector2(96f, 34f), new Vector2(1f, 0.5f));
+
+            // TabsRow
+            GameObject tabsRow = new GameObject("TabsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            tabsRow.transform.SetParent(panel.transform, false);
+            RectTransform trRt = tabsRow.GetComponent<RectTransform>();
+            trRt.anchorMin = new Vector2(0f, 1f);
+            trRt.anchorMax = new Vector2(1f, 1f);
+            trRt.pivot = new Vector2(0.5f, 1f);
+            trRt.offsetMin = new Vector2(24f, -114f);
+            trRt.offsetMax = new Vector2(-24f, -72f);
+
+            HorizontalLayoutGroup thlg = tabsRow.GetComponent<HorizontalLayoutGroup>();
+            thlg.spacing = 10f;
+            thlg.childAlignment = TextAnchor.MiddleCenter;
+            thlg.childControlWidth = true;
+            thlg.childControlHeight = true;
+            thlg.childForceExpandWidth = true;
+            thlg.childForceExpandHeight = true;
+
+            CreateEditorButton(tabsRow.transform, "TabShopButton", "Магазин", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabInventoryButton", "Инвентарь", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabRewardsButton", "Награды", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabMarketButton", "Маркетплейс", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+
+            // ShopScrollView
+            GameObject svObj = new GameObject("ShopScrollView", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            svObj.transform.SetParent(panel.transform, false);
+            RectTransform svRt = svObj.GetComponent<RectTransform>();
+            svRt.anchorMin = new Vector2(0f, 0f);
+            svRt.anchorMax = new Vector2(1f, 1f);
+            svRt.offsetMin = new Vector2(24f, 44f);
+            svRt.offsetMax = new Vector2(-24f, -124f);
+
+            GameObject vpObj = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            vpObj.transform.SetParent(svObj.transform, false);
+            RectTransform vpRt = vpObj.GetComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = Vector2.zero;
+            vpRt.offsetMax = Vector2.zero;
+            Image vpImg = vpObj.GetComponent<Image>();
+            vpImg.color = Color.clear;
+            vpImg.raycastTarget = false;
+
+            GameObject contentObj = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentObj.transform.SetParent(vpObj.transform, false);
+            RectTransform cRt = contentObj.GetComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f);
+            cRt.offsetMin = Vector2.zero;
+            cRt.offsetMax = Vector2.zero;
+
+            VerticalLayoutGroup vlg = contentObj.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 10f;
+            vlg.padding = new RectOffset(8, 8, 8, 8);
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = contentObj.GetComponent<ContentSizeFitter>();
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            ScrollRect sr = svObj.GetComponent<ScrollRect>();
+            sr.viewport = vpRt;
+            sr.content = cRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+            sr.scrollSensitivity = 14f;
+
+            // GuestNoticePanel
+            GameObject guestPanel = new GameObject("GuestNoticePanel", typeof(RectTransform));
+            guestPanel.transform.SetParent(panel.transform, false);
+            RectTransform gRt = guestPanel.GetComponent<RectTransform>();
+            gRt.anchorMin = new Vector2(0.5f, 0.5f);
+            gRt.anchorMax = new Vector2(0.5f, 0.5f);
+            gRt.pivot = new Vector2(0.5f, 0.5f);
+            gRt.anchoredPosition = Vector2.zero;
+            gRt.sizeDelta = new Vector2(560f, 220f);
+
+            TextMeshProUGUI guestMsg = CreateEditorTmp(
+                guestPanel.transform,
+                "GuestMessage",
+                "Войдите в аккаунт Kaplao в настройках, чтобы использовать KapCoins и Магазин",
+                17f,
+                FontStyles.Normal,
+                new Vector2(0f, 0.42f),
+                new Vector2(1f, 1f),
+                new Vector2(20f, 0f),
+                new Vector2(-20f, -10f),
+                TextAlignmentOptions.Center);
+            guestMsg.textWrappingMode = TextWrappingModes.Normal;
+
+            CreateEditorButton(guestPanel.transform, "SignInButton", "Войти", new Vector2(0f, -45f), new Vector2(200f, 44f), new Vector2(0.5f, 0.5f));
+            guestPanel.SetActive(false);
+
+            // StatusLabel
+            TextMeshProUGUI st = CreateEditorTmp(
+                panel.transform,
+                "StatusLabel",
+                string.Empty,
+                13f,
+                FontStyles.Normal,
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(24f, 10f),
+                new Vector2(-24f, 36f),
+                TextAlignmentOptions.Center);
+            st.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+
+            panel.SetActive(false);
+        }
+
+        static TextMeshProUGUI CreateEditorTmp(
+            Transform parent,
+            string name,
+            string text,
+            float fontSize,
+            FontStyles style,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 offsetMin,
+            Vector2 offsetMax,
+            TextAlignmentOptions alignment)
+        {
+            GameObject obj = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            obj.transform.SetParent(parent, false);
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+
+            TextMeshProUGUI tmp = obj.GetComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.color = Color.white;
+            tmp.alignment = alignment;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        static Button CreateEditorButton(
+            Transform parent,
+            string name,
+            string text,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Vector2 anchorPivot)
+        {
+            GameObject btnObj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            btnObj.transform.SetParent(parent, false);
+            RectTransform rt = btnObj.GetComponent<RectTransform>();
+            rt.anchorMin = anchorPivot;
+            rt.anchorMax = anchorPivot;
+            rt.pivot = anchorPivot;
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+
+            CreateEditorTmp(btnObj.transform, "Text", text, 14.5f, FontStyles.Bold,
+                Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f), TextAlignmentOptions.Center);
+
+            return btnObj.GetComponent<Button>();
+        }
+
         static void EnsureHudComponents(Canvas canvas)
         {
             if (canvas == null) return;
@@ -381,7 +647,7 @@ namespace KaplaoGames.Editor
                 csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
                 // Reparent buttons into MainMenuButtonsGroup in order
-                string[] buttonOrder = { "SinglePlayerButton", "NetworkGameButton", "BrowseLevelsButton", "SettingsButton", "ExitButton" };
+                string[] buttonOrder = { "SinglePlayerButton", "NetworkGameButton", "BrowseLevelsButton", "ShopButton", "SettingsButton", "ExitButton" };
                 for (int i = 0; i < buttonOrder.Length; i++)
                 {
                     Transform btnT = mainPanel.Find(buttonOrder[i]) ?? group.Find(buttonOrder[i]);
@@ -389,8 +655,8 @@ namespace KaplaoGames.Editor
                     {
                         btnT.SetParent(group, false);
                         btnT.localScale = Vector3.one;
-                        float btnH = (buttonOrder[i] == "ExitButton") ? 44f : 48f;
-                        float fontS = (buttonOrder[i] == "ExitButton") ? 17f : 18f;
+                        float btnH = (buttonOrder[i] == "ExitButton") ? 42f : 44f;
+                        float fontS = (buttonOrder[i] == "ExitButton") ? 16.5f : 17.5f;
                         KaplaoButtonVariant variant = (buttonOrder[i] == "SinglePlayerButton") ? KaplaoButtonVariant.Primary :
                                                       (buttonOrder[i] == "ExitButton") ? KaplaoButtonVariant.Danger : KaplaoButtonVariant.Secondary;
 
@@ -1245,6 +1511,91 @@ namespace KaplaoGames.Editor
                     KaplaoUiStyler.StylePanel(delConfirm.gameObject, true, true);
                     StyleButtonIfExists(delConfirm, "BrowseDeleteConfirmButton", KaplaoButtonVariant.Danger);
                     StyleButtonIfExists(delConfirm, "BrowseDeleteCancelButton", KaplaoButtonVariant.Ghost);
+                }
+            }
+
+            // 9. ShopPanel
+            Transform shopPanel = root.Find("ShopPanel");
+            if (shopPanel != null)
+            {
+                StripRobloxStyleRectAndResetScale(shopPanel);
+
+                RectTransform spRt = shopPanel.GetComponent<RectTransform>();
+                spRt.anchorMin = new Vector2(0.5f, 0.5f);
+                spRt.anchorMax = new Vector2(0.5f, 0.5f);
+                spRt.pivot = new Vector2(0.5f, 0.5f);
+                spRt.anchoredPosition = Vector2.zero;
+                spRt.sizeDelta = new Vector2(820f, 650f);
+                spRt.localScale = Vector3.one;
+
+                KaplaoUiStyler.StylePanel(shopPanel.gameObject, true, true);
+
+                Transform header = shopPanel.Find("Header");
+                if (header != null)
+                {
+                    Transform pill = header.Find("BalancePill");
+                    if (pill != null)
+                    {
+                        if (pill.TryGetComponent(out Image pillImg))
+                        {
+                            pillImg.sprite = KaplaoUiSprites.Pill();
+                            pillImg.type = Image.Type.Sliced;
+                            pillImg.color = new Color(0x2A / 255f, 0x1F / 255f, 0x0A / 255f, 0.96f);
+                            pillImg.raycastTarget = false;
+                        }
+                        KaplaoUiStyler.EnsureChildBorder(pill, 14, 1, new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 0.8f));
+                    }
+                    StyleButtonIfExists(header, "RefreshButton", KaplaoButtonVariant.Secondary);
+                    StyleButtonIfExists(header, "CloseButton", KaplaoButtonVariant.Ghost);
+                }
+
+                Transform tabsRow = shopPanel.Find("TabsRow");
+                if (tabsRow != null)
+                {
+                    if (tabsRow.Find("TabMarketButton") == null)
+                    {
+                        Button mktBtn = CreateEditorButton(
+                            tabsRow,
+                            "TabMarketButton",
+                            "Маркетплейс",
+                            Vector2.zero,
+                            new Vector2(180f, 40f),
+                            new Vector2(0.5f, 0.5f));
+                        TextMeshProUGUI refTmp = tabsRow.Find("TabShopButton/Text")?.GetComponent<TextMeshProUGUI>() ??
+                                                 shopPanel.Find("Header/BalancePill/BalanceText")?.GetComponent<TextMeshProUGUI>();
+                        TextMeshProUGUI mktTmp = mktBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
+                        if (refTmp != null && refTmp.font != null && mktTmp != null)
+                            mktTmp.font = refTmp.font;
+                    }
+                    StyleButtonIfExists(tabsRow, "TabShopButton", KaplaoButtonVariant.Primary);
+                    StyleButtonIfExists(tabsRow, "TabInventoryButton", KaplaoButtonVariant.Secondary);
+                    StyleButtonIfExists(tabsRow, "TabRewardsButton", KaplaoButtonVariant.Secondary);
+                    StyleButtonIfExists(tabsRow, "TabMarketButton", KaplaoButtonVariant.Secondary);
+                }
+
+                Transform shopScroll = shopPanel.Find("ShopScrollView");
+                if (shopScroll != null)
+                {
+                    if (shopScroll.TryGetComponent(out Image svBg))
+                    {
+                        svBg.sprite = KaplaoUiSprites.RoundedRect(12);
+                        svBg.type = Image.Type.Sliced;
+                        svBg.color = new Color(0x0B / 255f, 0x11 / 255f, 0x20 / 255f, 0.72f);
+                    }
+                    if (shopScroll.TryGetComponent(out ScrollRect sr))
+                    {
+                        KaplaoUiStyler.StyleScrollView(sr);
+                        sr.scrollSensitivity = 14f;
+                    }
+                    Transform vp = shopScroll.Find("Viewport");
+                    if (vp != null)
+                        EnsureRectMask2D(vp.gameObject);
+                }
+
+                Transform guestPanel = shopPanel.Find("GuestNoticePanel");
+                if (guestPanel != null)
+                {
+                    StyleButtonIfExists(guestPanel, "SignInButton", KaplaoButtonVariant.Primary);
                 }
             }
         }

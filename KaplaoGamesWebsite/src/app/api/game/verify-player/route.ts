@@ -4,7 +4,11 @@ import {
   sessionFromAuthToken,
   verifyGameServerSecret,
 } from "@/lib/auth";
-import { getPlayerSkinIds } from "@/lib/player-skins-store";
+import {
+  getMergedOwnedSkinIds,
+  getOwnedPresetNamesFromInventory,
+  getWallet,
+} from "@/lib/economy";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +31,8 @@ export async function POST(request: Request) {
         canDeleteLevels: false,
         nicknamePreset: "none",
         ownedSkinIds: [] as string[],
+        kapCoins: 0,
+        ownedNicknamePresets: [] as string[],
       });
     }
 
@@ -42,11 +48,17 @@ export async function POST(request: Request) {
         canDeleteLevels: false,
         nicknamePreset: "none",
         ownedSkinIds: [] as string[],
+        kapCoins: 0,
+        ownedNicknamePresets: [] as string[],
       });
     }
 
-    const role = await resolvePlayerRole(session.email);
-    const ownedSkinIds = await getPlayerSkinIds(session.email);
+    const [role, ownedSkinIds, wallet, ownedNicknamePresets] = await Promise.all([
+      resolvePlayerRole(session.email),
+      getMergedOwnedSkinIds(session.email),
+      getWallet(session.email),
+      getOwnedPresetNamesFromInventory(session.email),
+    ]);
 
     return NextResponse.json({
       valid: true,
@@ -58,6 +70,8 @@ export async function POST(request: Request) {
       canDeleteLevels: role.canDeleteLevels,
       nicknamePreset: role.nicknamePreset,
       ownedSkinIds,
+      kapCoins: wallet.balance,
+      ownedNicknamePresets,
     });
   } catch (error) {
     console.error(error);
