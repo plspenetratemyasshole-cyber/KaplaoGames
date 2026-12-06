@@ -548,10 +548,10 @@ namespace KaplaoGames.UI
                         ? GameLocalization.Get("Trade My Locked")
                         : GameLocalization.Get("Trade My Editing");
                 myLockBadgeText.color = currentState.myConfirmed
-                    ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f)
+                    ? KaplaoUiTheme.TokenAccentSuccess
                     : currentState.myLocked
-                        ? new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f)
-                        : new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                        ? KaplaoUiTheme.TokenAccentPrimary
+                        : KaplaoUiTheme.TokenTextMuted;
             }
 
             if (partnerLockBadgeText != null)
@@ -562,10 +562,10 @@ namespace KaplaoGames.UI
                         ? GameLocalization.Get("Trade Partner Locked")
                         : GameLocalization.Get("Trade Partner Choosing");
                 partnerLockBadgeText.color = currentState.partnerConfirmed
-                    ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f)
+                    ? KaplaoUiTheme.TokenAccentSuccess
                     : currentState.partnerLocked
-                        ? new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f)
-                        : new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                        ? KaplaoUiTheme.TokenAccentPrimary
+                        : KaplaoUiTheme.TokenTextMuted;
             }
 
             if (coinsInputField != null)
@@ -793,7 +793,7 @@ namespace KaplaoGames.UI
         }
 
         // ====================================================================
-        // UI Hierarchy Builders (Deep Slate + Electric Cyan + Cyrillic TMP)
+        // UI Hierarchy Builders (Arcade Neo-Brutalism DESIGN.md + Cyrillic TMP)
         // ====================================================================
 
         void EnsureInviteUi()
@@ -807,22 +807,22 @@ namespace KaplaoGames.UI
             rt.anchorMin = new Vector2(1f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-20f, -20f);
-            rt.sizeDelta = new Vector2(360f, 118f);
+            rt.anchoredPosition = new Vector2(-24f, -24f);
+            rt.sizeDelta = new Vector2(360f, 120f);
 
-            KaplaoUiStyler.StylePanel(inviteRoot, withShadow: true, withHeaderGlow: true, forceReplaceSprite: true);
+            KaplaoUiStyler.StylePanel(inviteRoot, withShadow: true, withHeaderGlow: false, forceReplaceSprite: true);
 
             inviteText = CreateText(
                 inviteRoot.transform,
                 "InviteLabel",
                 GameLocalization.Get("Trade Invite Title"),
-                14.5f,
+                14f,
                 FontStyles.Bold,
-                new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f),
+                KaplaoUiTheme.TokenTextPrimary,
                 new Vector2(0f, 0.45f),
                 new Vector2(1f, 1f),
-                new Vector2(14f, 4f),
-                new Vector2(-14f, -10f));
+                new Vector2(16f, 4f),
+                new Vector2(-16f, -12f));
             inviteText.alignment = TextAlignmentOptions.MidlineLeft;
             inviteText.textWrappingMode = TextWrappingModes.Normal;
 
@@ -833,7 +833,7 @@ namespace KaplaoGames.UI
                 KaplaoButtonVariant.Success,
                 new Vector2(0f, 0f),
                 new Vector2(0.49f, 0.44f),
-                new Vector2(14f, 12f),
+                new Vector2(16f, 12f),
                 new Vector2(-6f, -4f),
                 () =>
                 {
@@ -854,7 +854,7 @@ namespace KaplaoGames.UI
                 new Vector2(0.51f, 0f),
                 new Vector2(1f, 0.44f),
                 new Vector2(6f, 12f),
-                new Vector2(-14f, -4f),
+                new Vector2(-16f, -4f),
                 () =>
                 {
                     string tid = activeInviteTradeId;
@@ -891,29 +891,34 @@ namespace KaplaoGames.UI
             pRt.anchorMax = new Vector2(0.94f, 0.92f);
             pRt.offsetMin = Vector2.zero;
             pRt.offsetMax = Vector2.zero;
-            KaplaoUiStyler.StylePanel(modalPanel, withShadow: true, withHeaderGlow: true, forceReplaceSprite: true);
+            KaplaoUiStyler.StylePanel(modalPanel, withShadow: true, withHeaderGlow: false, forceReplaceSprite: true);
 
-            // Header
-            GameObject header = new GameObject("Header", typeof(RectTransform));
+            // Header bar (#111113 strip with 2px #000000 bottom line)
+            GameObject header = new GameObject("Header", typeof(RectTransform), typeof(Image));
             header.transform.SetParent(modalPanel.transform, false);
             RectTransform hRt = header.GetComponent<RectTransform>();
             hRt.anchorMin = new Vector2(0f, 1f);
             hRt.anchorMax = new Vector2(1f, 1f);
-            hRt.offsetMin = new Vector2(20f, -62f);
-            hRt.offsetMax = new Vector2(-20f, -12f);
+            hRt.offsetMin = new Vector2(3f, -64f);
+            hRt.offsetMax = new Vector2(-3f, -3f);
+            Image hImg = header.GetComponent<Image>();
+            hImg.sprite = KaplaoUiSprites.Rect(0);
+            hImg.color = KaplaoUiTheme.TokenBgVoid;
+            hImg.raycastTarget = false;
+            KaplaoUiStyler.EnsureRowDivider(header.transform, KaplaoUiTheme.TokenInkBorder);
 
-            headerTitleText = CreateText(header.transform, "Title", GameLocalization.Get("Trade Header"), 22f, FontStyles.Bold,
-                new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f),
-                new Vector2(0f, 0f), new Vector2(0.55f, 1f), Vector2.zero, Vector2.zero);
+            headerTitleText = CreateText(header.transform, "Title", GameLocalization.Get("Trade Header"), 24f, FontStyles.Bold,
+                KaplaoUiTheme.TokenTextPrimary,
+                new Vector2(0f, 0f), new Vector2(0.55f, 1f), new Vector2(20f, 0f), Vector2.zero);
             headerTitleText.alignment = TextAlignmentOptions.MidlineLeft;
 
-            headerBalanceText = CreateText(header.transform, "Balance", GameLocalization.Format("Balance Label", "0 KC"), 15f, FontStyles.Bold,
-                new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                new Vector2(0.55f, 0f), new Vector2(0.84f, 1f), Vector2.zero, new Vector2(-10f, 0f));
+            headerBalanceText = CreateText(header.transform, "Balance", GameLocalization.Format("Balance Label", "0 KC"), 14f, FontStyles.Bold,
+                KaplaoUiTheme.TokenAccentPrimary,
+                new Vector2(0.55f, 0f), new Vector2(0.84f, 1f), Vector2.zero, new Vector2(-12f, 0f));
             headerBalanceText.alignment = TextAlignmentOptions.MidlineRight;
 
             cancelButton = CreateStyledButton(header.transform, "CancelButton", GameLocalization.Get("Action Cancel"), KaplaoButtonVariant.Danger,
-                new Vector2(0.85f, 0.1f), new Vector2(1f, 0.9f), Vector2.zero, Vector2.zero, OnCancelClicked);
+                new Vector2(0.85f, 0.14f), new Vector2(1f, 0.86f), Vector2.zero, new Vector2(-16f, 0f), OnCancelClicked);
             cancelButtonText = cancelButton.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
 
             // 3 Columns Container
@@ -922,8 +927,8 @@ namespace KaplaoGames.UI
             RectTransform crRt = columnsRow.GetComponent<RectTransform>();
             crRt.anchorMin = new Vector2(0f, 0f);
             crRt.anchorMax = new Vector2(1f, 1f);
-            crRt.offsetMin = new Vector2(18f, 74f);
-            crRt.offsetMax = new Vector2(-18f, -68f);
+            crRt.offsetMin = new Vector2(20f, 76f);
+            crRt.offsetMax = new Vector2(-20f, -76f);
 
             HorizontalLayoutGroup hlg = columnsRow.GetComponent<HorizontalLayoutGroup>();
             hlg.spacing = 12f;
@@ -935,41 +940,41 @@ namespace KaplaoGames.UI
             // Left Column: My Inventory
             GameObject leftCol = CreateColumnCard(columnsRow.transform, "LeftInventoryCol", GameLocalization.Get("My Inventory"));
             leftColumnHeaderText = leftCol.transform.Find("ColHeader")?.GetComponent<TextMeshProUGUI>();
-            inventoryListContent = CreateScrollContent(leftCol.transform, 14f, -42f);
+            inventoryListContent = CreateScrollContent(leftCol.transform, 12f, -44f);
 
             // Center Column: My Offer
             GameObject centerCol = CreateColumnCard(columnsRow.transform, "CenterMyOfferCol", GameLocalization.Get("My Offer"));
             centerColumnHeaderText = centerCol.transform.Find("ColHeader")?.GetComponent<TextMeshProUGUI>();
-            myOfferListContent = CreateScrollContent(centerCol.transform, 108f, -42f);
+            myOfferListContent = CreateScrollContent(centerCol.transform, 112f, -44f);
 
-            coinsLabelText = CreateText(centerCol.transform, "CoinsLabel", GameLocalization.Get("Add KC Label"), 13f, FontStyles.Bold,
-                new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                new Vector2(0f, 0f), new Vector2(0.45f, 0f), new Vector2(12f, 44f), new Vector2(-4f, 76f));
+            coinsLabelText = CreateText(centerCol.transform, "CoinsLabel", GameLocalization.Get("Add KC Label"), 12f, FontStyles.Bold,
+                KaplaoUiTheme.TokenAccentPrimary,
+                new Vector2(0f, 0f), new Vector2(0.45f, 0f), new Vector2(12f, 46f), new Vector2(-4f, 80f));
             coinsLabelText.alignment = TextAlignmentOptions.MidlineLeft;
 
             coinsInputField = CreateIntegerInput(centerCol.transform, "MyCoinsInput", "0",
-                new Vector2(0.45f, 0f), new Vector2(1f, 0f), new Vector2(4f, 44f), new Vector2(-12f, 78f));
+                new Vector2(0.45f, 0f), new Vector2(1f, 0f), new Vector2(4f, 46f), new Vector2(-12f, 82f));
             coinsInputField.onValueChanged.AddListener(OnCoinsInputChanged);
             coinsInputField.onEndEdit.AddListener(OnCoinsInputEndEdit);
 
-            myLockBadgeText = CreateText(centerCol.transform, "MyLockBadge", GameLocalization.Get("Trade My Editing"), 13f, FontStyles.Bold,
-                new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f),
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 10f), new Vector2(-12f, 38f));
+            myLockBadgeText = CreateText(centerCol.transform, "MyLockBadge", GameLocalization.Get("Trade My Editing"), 12f, FontStyles.Bold,
+                KaplaoUiTheme.TokenTextMuted,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 12f), new Vector2(-12f, 40f));
             myLockBadgeText.alignment = TextAlignmentOptions.MidlineLeft;
 
             // Right Column: Partner Offer
             GameObject rightCol = CreateColumnCard(columnsRow.transform, "RightPartnerOfferCol", GameLocalization.Get("Partner Offer"));
             partnerColumnHeaderText = rightCol.transform.Find("ColHeader")?.GetComponent<TextMeshProUGUI>();
-            partnerOfferListContent = CreateScrollContent(rightCol.transform, 82f, -42f);
+            partnerOfferListContent = CreateScrollContent(rightCol.transform, 84f, -44f);
 
-            partnerCoinsBadgeText = CreateText(rightCol.transform, "PartnerCoinsBadge", GameLocalization.Format("Offered KC Label", "0 KC"), 14.5f, FontStyles.Bold,
-                new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 42f), new Vector2(-12f, 74f));
+            partnerCoinsBadgeText = CreateText(rightCol.transform, "PartnerCoinsBadge", GameLocalization.Format("Offered KC Label", "0 KC"), 14f, FontStyles.Bold,
+                KaplaoUiTheme.TokenAccentPrimary,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 44f), new Vector2(-12f, 76f));
             partnerCoinsBadgeText.alignment = TextAlignmentOptions.MidlineLeft;
 
-            partnerLockBadgeText = CreateText(rightCol.transform, "PartnerLockBadge", GameLocalization.Get("Trade Partner Choosing"), 13f, FontStyles.Bold,
-                new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f),
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 10f), new Vector2(-12f, 38f));
+            partnerLockBadgeText = CreateText(rightCol.transform, "PartnerLockBadge", GameLocalization.Get("Trade Partner Choosing"), 12f, FontStyles.Bold,
+                KaplaoUiTheme.TokenTextMuted,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 12f), new Vector2(-12f, 40f));
             partnerLockBadgeText.alignment = TextAlignmentOptions.MidlineLeft;
 
             // Bottom Action Bar
@@ -978,8 +983,8 @@ namespace KaplaoGames.UI
             RectTransform bbRt = bottomBar.GetComponent<RectTransform>();
             bbRt.anchorMin = new Vector2(0f, 0f);
             bbRt.anchorMax = new Vector2(1f, 0f);
-            bbRt.offsetMin = new Vector2(18f, 14f);
-            bbRt.offsetMax = new Vector2(-18f, 62f);
+            bbRt.offsetMin = new Vector2(20f, 16f);
+            bbRt.offsetMax = new Vector2(-20f, 64f);
 
             lockButton = CreateStyledButton(bottomBar.transform, "LockButton", GameLocalization.Get("Trade Lock"), KaplaoButtonVariant.Primary,
                 new Vector2(0f, 0f), new Vector2(0.49f, 1f), Vector2.zero, new Vector2(-6f, 0f), OnLockClicked);
@@ -999,14 +1004,14 @@ namespace KaplaoGames.UI
             col.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
             Image img = col.GetComponent<Image>();
-            img.sprite = KaplaoUiSprites.RoundedRect(12);
+            img.sprite = KaplaoUiSprites.Rect(2);
             img.type = Image.Type.Sliced;
-            img.color = new Color(0x0B / 255f, 0x11 / 255f, 0x20 / 255f, 0.85f);
-            KaplaoUiStyler.EnsureChildBorder(col.transform, 12, 1, new Color(0x2B / 255f, 0x3B / 255f, 0x5C / 255f, 0.7f));
+            img.color = KaplaoUiTheme.TokenBgVoid;
+            KaplaoUiStyler.EnsureChildBorder(col.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
 
-            TextMeshProUGUI hdr = CreateText(col.transform, "ColHeader", headerTitle, 15.5f, FontStyles.Bold,
-                new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f),
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -38f), new Vector2(-12f, -8f));
+            TextMeshProUGUI hdr = CreateText(col.transform, "ColHeader", headerTitle, 16f, FontStyles.Bold,
+                KaplaoUiTheme.TokenTextPrimary,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -40f), new Vector2(-12f, -6f));
             hdr.alignment = TextAlignmentOptions.MidlineLeft;
             return col;
         }
@@ -1018,9 +1023,9 @@ namespace KaplaoGames.UI
             RectTransform svRt = svObj.GetComponent<RectTransform>();
             svRt.anchorMin = Vector2.zero;
             svRt.anchorMax = Vector2.one;
-            svRt.offsetMin = new Vector2(8f, bottomOffset);
-            svRt.offsetMax = new Vector2(-8f, topOffset);
-            svObj.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.16f);
+            svRt.offsetMin = new Vector2(4f, bottomOffset);
+            svRt.offsetMax = new Vector2(-4f, topOffset);
+            svObj.GetComponent<Image>().color = KaplaoUiTheme.TokenSurfacePanel;
 
             GameObject vpObj = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
             vpObj.transform.SetParent(svObj.transform, false);
@@ -1043,8 +1048,8 @@ namespace KaplaoGames.UI
             cRt.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = contentObj.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
-            vlg.padding = new RectOffset(4, 4, 4, 4);
+            vlg.spacing = 0f;
+            vlg.padding = new RectOffset(0, 0, 0, 0);
             vlg.childControlWidth = true;
             vlg.childControlHeight = false;
             vlg.childForceExpandWidth = true;
@@ -1082,17 +1087,16 @@ namespace KaplaoGames.UI
             tracker.Add(row);
 
             LayoutElement le = row.GetComponent<LayoutElement>();
-            le.minHeight = 48f;
-            le.preferredHeight = 48f;
+            le.minHeight = 52f;
+            le.preferredHeight = 52f;
             le.flexibleWidth = 1f;
 
+            // Flat row with 2px #2E2E36 bottom divider (zero nested borders)
             Image bg = row.GetComponent<Image>();
-            bg.sprite = KaplaoUiSprites.RoundedRect(8);
+            bg.sprite = KaplaoUiSprites.Rect(0);
             bg.type = Image.Type.Sliced;
-            bg.color = highlighted
-                ? new Color(0x1D / 255f, 0x3A / 255f, 0x5F / 255f, 0.96f)
-                : new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.94f);
-            KaplaoUiStyler.EnsureChildBorder(row.transform, 8, 1, new Color(rarityCol.r, rarityCol.g, rarityCol.b, highlighted ? 0.95f : 0.5f));
+            bg.color = highlighted ? KaplaoUiTheme.TokenSurfaceRaised : KaplaoUiTheme.TokenSurfacePanel;
+            KaplaoUiStyler.EnsureRowDivider(row.transform, KaplaoUiTheme.TokenInkDivider);
 
             string typeTag = string.Equals(item.itemType, "skin", StringComparison.OrdinalIgnoreCase)
                 ? GameLocalization.Get("Skin Short")
@@ -1101,10 +1105,10 @@ namespace KaplaoGames.UI
                 row.transform,
                 "Name",
                 $"{item.displayName} ({typeTag})",
-                13f,
+                14f,
                 FontStyles.Bold,
-                Color.white,
-                new Vector2(0f, 0.42f),
+                KaplaoUiTheme.TokenTextPrimary,
+                new Vector2(0f, 0.44f),
                 new Vector2(1f, 1f),
                 new Vector2(10f, 0f),
                 new Vector2(string.IsNullOrEmpty(badgeActionText) ? -10f : -84f, -4f));
@@ -1115,12 +1119,12 @@ namespace KaplaoGames.UI
             TextMeshProUGUI rarityTmp = CreateText(
                 row.transform,
                 "Rarity",
-                LocalizeRarity(item.rarity),
-                10.5f,
+                LocalizeRarity(item.rarity).ToUpperInvariant(),
+                12f,
                 FontStyles.Bold,
                 rarityCol,
                 new Vector2(0f, 0f),
-                new Vector2(1f, 0.45f),
+                new Vector2(1f, 0.44f),
                 new Vector2(10f, 4f),
                 new Vector2(string.IsNullOrEmpty(badgeActionText) ? -10f : -84f, 0f));
             rarityTmp.alignment = TextAlignmentOptions.MidlineLeft;
@@ -1131,9 +1135,9 @@ namespace KaplaoGames.UI
                     row.transform,
                     "ActionTag",
                     badgeActionText,
-                    11.5f,
+                    12f,
                     FontStyles.Bold,
-                    highlighted ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f) : new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f),
+                    highlighted ? KaplaoUiTheme.TokenAccentSuccess : KaplaoUiTheme.TokenAccentPrimary,
                     new Vector2(1f, 0f),
                     new Vector2(1f, 1f),
                     new Vector2(-82f, 0f),
@@ -1142,6 +1146,7 @@ namespace KaplaoGames.UI
             }
 
             Button btn = row.GetComponent<Button>();
+            btn.transition = Selectable.Transition.None;
             btn.interactable = interactable && onClick != null;
             if (onClick != null)
                 btn.onClick.AddListener(() => onClick());
@@ -1160,10 +1165,10 @@ namespace KaplaoGames.UI
             le.minHeight = 36f;
             le.preferredHeight = 36f;
 
-            TextMeshProUGUI tmp = CreateText(row.transform, "Text", text, 13f, FontStyles.Italic,
-                new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f),
-                Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f));
-            tmp.alignment = TextAlignmentOptions.Center;
+            TextMeshProUGUI tmp = CreateText(row.transform, "Text", text, 12f, FontStyles.Normal,
+                KaplaoUiTheme.TokenTextMuted,
+                Vector2.zero, Vector2.one, new Vector2(10f, 0f), new Vector2(-10f, 0f));
+            tmp.alignment = TextAlignmentOptions.MidlineLeft;
         }
 
         static void ClearRows(List<GameObject> list)
@@ -1201,13 +1206,13 @@ namespace KaplaoGames.UI
             taRt.offsetMin = new Vector2(8f, 2f);
             taRt.offsetMax = new Vector2(-8f, -2f);
 
-            TextMeshProUGUI ph = CreateText(textArea.transform, "Placeholder", placeholder, 14f, FontStyles.Italic,
-                new Color(0x64 / 255f, 0x74 / 255f, 0x8B / 255f, 1f),
+            TextMeshProUGUI ph = CreateText(textArea.transform, "Placeholder", placeholder, 14f, FontStyles.Normal,
+                KaplaoUiTheme.TokenTextMuted,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             ph.alignment = TextAlignmentOptions.MidlineLeft;
 
-            TextMeshProUGUI txt = CreateText(textArea.transform, "Text", "0", 14.5f, FontStyles.Bold,
-                Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            TextMeshProUGUI txt = CreateText(textArea.transform, "Text", "0", 14f, FontStyles.Bold,
+                KaplaoUiTheme.TokenTextPrimary, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             txt.alignment = TextAlignmentOptions.MidlineLeft;
 
             TMP_InputField input = inputObj.GetComponent<TMP_InputField>();
@@ -1323,19 +1328,7 @@ namespace KaplaoGames.UI
 
         static Color GetRarityColor(string rarity)
         {
-            switch ((rarity ?? string.Empty).Trim().ToLowerInvariant())
-            {
-                case "rare":
-                    return new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f);
-                case "epic":
-                    return new Color(0xA8 / 255f, 0x55 / 255f, 0xF7 / 255f, 1f);
-                case "legendary":
-                    return new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 1f);
-                case "mythic":
-                    return new Color(0xEF / 255f, 0x44 / 255f, 0x44 / 255f, 1f);
-                default:
-                    return new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
-            }
+            return KaplaoUiTheme.GetRarityColor(rarity);
         }
     }
 }

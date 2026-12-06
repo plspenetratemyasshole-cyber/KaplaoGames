@@ -37,12 +37,12 @@ namespace KaplaoGames.UI
         float verifyingTimeout = 12f;
         NetworkPlayer boundPlayer;
 
-        static readonly Color TextNormal = new Color(0.973f, 0.980f, 0.988f, 1f); // #F8FAFC
-        static readonly Color AccentCyan = new Color(0.220f, 0.741f, 0.973f, 1f); // #38BDF8
-        static readonly Color BorderCyan = new Color(0.220f, 0.741f, 0.973f, 0.55f);
-        static readonly Color AccentSuccess = new Color(0.204f, 0.827f, 0.600f, 1f); // #34D399
-        static readonly Color BorderSuccess = new Color(0.204f, 0.827f, 0.600f, 0.65f);
-        static readonly Color BgPill = new Color(0.059f, 0.090f, 0.165f, 0.92f); // #0F172A 92%
+        static readonly Color TextNormal = KaplaoUiTheme.TokenTextPrimary;     // #FAF9F6
+        static readonly Color AccentCyan = KaplaoUiTheme.TokenAccentPrimary;   // #FFE600
+        static readonly Color BorderCyan = KaplaoUiTheme.TokenInkBorder;       // #000000
+        static readonly Color AccentSuccess = KaplaoUiTheme.TokenAccentSuccess;// #22C55E
+        static readonly Color BorderSuccess = KaplaoUiTheme.TokenInkBorder;    // #000000
+        static readonly Color BgPill = KaplaoUiTheme.TokenSurfacePanel;        // #1A1A1E
 
         void Awake()
         {
@@ -253,35 +253,13 @@ namespace KaplaoGames.UI
             if (bgImage == null)
                 bgImage = gameObject.AddComponent<Image>();
 
-            bgImage.sprite = KaplaoUiSprites.RoundedRect(16);
+            bgImage.sprite = KaplaoUiSprites.Rect(2);
             bgImage.type = Image.Type.Sliced;
             bgImage.color = BgPill;
             bgImage.raycastTarget = false;
 
-            // Border
-            Transform borderTrans = transform.Find("UI_Border");
-            GameObject borderObj;
-            if (borderTrans != null)
-            {
-                borderObj = borderTrans.gameObject;
-            }
-            else
-            {
-                borderObj = new GameObject("UI_Border", typeof(RectTransform), typeof(Image));
-                borderObj.transform.SetParent(transform, false);
-            }
-
-            RectTransform borderRt = borderObj.GetComponent<RectTransform>();
-            borderRt.anchorMin = Vector2.zero;
-            borderRt.anchorMax = Vector2.one;
-            borderRt.offsetMin = Vector2.zero;
-            borderRt.offsetMax = Vector2.zero;
-
-            borderImage = borderObj.GetComponent<Image>();
-            borderImage.sprite = KaplaoUiSprites.RoundedBorder(16, 1);
-            borderImage.type = Image.Type.Sliced;
-            borderImage.color = BorderCyan;
-            borderImage.raycastTarget = false;
+            KaplaoUiStyler.EnsureHardShadow(gameObject, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
+            borderImage = KaplaoUiStyler.EnsureChildBorder(transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
 
             // Spinner
             Transform spinnerTrans = transform.Find("Spinner");
@@ -330,7 +308,7 @@ namespace KaplaoGames.UI
 
             labelText = labelObj.GetComponent<TextMeshProUGUI>();
             labelText.text = "Fetching data...";
-            labelText.fontSize = 13.5f;
+            labelText.fontSize = 14f;
             labelText.fontStyle = FontStyles.Bold;
             labelText.color = TextNormal;
             labelText.alignment = TextAlignmentOptions.MidlineLeft;

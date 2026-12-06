@@ -20,8 +20,8 @@ namespace KaplaoGames.UI.Theme
     {
         public StyledElementType ElementType = StyledElementType.Panel;
         public KaplaoButtonVariant ButtonVariant = KaplaoButtonVariant.Secondary;
-        public int Radius = 14;
+        public int Radius = 4;
         public bool WithShadow = true;
-        public bool WithHeaderGlow = true;
+        public bool WithHeaderGlow = false;
     }
 }

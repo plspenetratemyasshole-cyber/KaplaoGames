@@ -201,7 +201,7 @@ namespace KaplaoGames.Editor
             rect.sizeDelta = size;
 
             Image image = root.GetComponent<Image>();
-            image.color = new Color(0x2E / 255f, 0x2E / 255f, 0x2E / 255f, 1f);
+            image.color = KaplaoGames.UI.Theme.KaplaoUiTheme.TokenBgVoid;
 
             GameObject textArea = new GameObject("Text Area", typeof(RectTransform));
             textArea.transform.SetParent(root.transform, false);

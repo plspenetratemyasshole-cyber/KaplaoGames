@@ -229,8 +229,6 @@ namespace KaplaoGames.UI
 
             for (int i = 0; i < ipBans.Count; i++)
                 CreateBannedRow(BanEntryKind.Ip, ipBans[i]);
-
-            KaplaoGames.UI.Animation.KaplaoUiAnimator.AnimateListStagger(listContent, 0.03f, 0.2f);
         }
 
         void CreateEmptyLabel()
@@ -245,7 +243,7 @@ namespace KaplaoGames.UI
             TextMeshProUGUI label = go.AddComponent<TextMeshProUGUI>();
             label.text = "No banned players";
             label.fontSize = 14f;
-            label.color = new Color(1f, 1f, 1f, 0.65f);
+            label.color = KaplaoGames.UI.Theme.KaplaoUiTheme.TokenTextMuted;
             label.alignment = TextAlignmentOptions.Center;
         }
 
@@ -280,9 +278,9 @@ namespace KaplaoGames.UI
 
             TextMeshProUGUI nameLabel = nameGo.AddComponent<TextMeshProUGUI>();
             nameLabel.text = display;
-            nameLabel.fontSize = 15f;
+            nameLabel.fontSize = 14f;
             nameLabel.fontStyle = FontStyles.Bold;
-            nameLabel.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+            nameLabel.color = KaplaoGames.UI.Theme.KaplaoUiTheme.TokenTextPrimary;
             nameLabel.alignment = TextAlignmentOptions.MidlineLeft;
             nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
             nameLabel.overflowMode = TextOverflowModes.Ellipsis;

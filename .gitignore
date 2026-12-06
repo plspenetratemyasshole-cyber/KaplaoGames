@@ -136,3 +136,5 @@ pnpm-debug.log*
 ehthumbs.db
 Thumbs.db
 desktop.ini
+
+DuelHost/duel-host-config.json

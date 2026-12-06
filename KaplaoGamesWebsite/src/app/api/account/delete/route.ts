@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sessionFromAuthToken } from "@/lib/auth";
 import { deletePlayerAccount, findUserByEmail } from "@/lib/store";
 import { deletePlayerEconomyData } from "@/lib/economy";
+import { deletePlayerDuelData } from "@/lib/duels";
 import { appendPlayerLog } from "@/lib/player-logs";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export async function DELETE(request: Request) {
     }
 
     await deletePlayerEconomyData(email);
+    await deletePlayerDuelData(email);
 
     // Log the account deletion
     try {

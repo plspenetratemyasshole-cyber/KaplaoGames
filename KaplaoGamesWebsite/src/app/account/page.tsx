@@ -24,6 +24,24 @@ export default function AccountPage() {
   const [nickname, setNickname] = useState("");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
+  const [duelProfile, setDuelProfile] = useState<{
+    stats: {
+      matchesPlayed: number;
+      wins: number;
+      losses: number;
+      winratePercent: number;
+      bestWinStreak: number;
+    };
+    recentMatches: Array<{
+      id: string;
+      opponentNickname: string;
+      myScore: number;
+      opponentScore: number;
+      won: boolean;
+      finishReason: string;
+      createdAt: string;
+    }>;
+  } | null>(null);
 
   const loadMe = useCallback(async (authToken: string) => {
     const response = await fetch("/api/me", {
@@ -58,6 +76,25 @@ export default function AccountPage() {
       }
     } catch {
       // Optional wallet preview
+    }
+
+    try {
+      const duelRes = await fetch("/api/duels/me", {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (duelRes.ok) {
+        const duelData = await duelRes.json().catch(() => null);
+        if (duelData?.ok && duelData.stats) {
+          setDuelProfile({
+            stats: duelData.stats,
+            recentMatches: Array.isArray(duelData.recentMatches)
+              ? duelData.recentMatches.slice(0, 10)
+              : [],
+          });
+        }
+      }
+    } catch {
+      // Optional duel stats preview
     }
   }, []);
 
@@ -200,6 +237,69 @@ export default function AccountPage() {
           </Card>
 
           {error ? <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} /> : null}
+
+          {duelProfile ? (
+            <Card size="small" title="Parkour Duels Stats" style={{ marginBottom: 16 }}>
+              <Space wrap size="large">
+                <div>
+                  <Typography.Text type="secondary">Matches</Typography.Text>
+                  <div>
+                    <Typography.Text strong>{duelProfile.stats.matchesPlayed}</Typography.Text>
+                  </div>
+                </div>
+                <div>
+                  <Typography.Text type="secondary">Wins</Typography.Text>
+                  <div>
+                    <Typography.Text strong>{duelProfile.stats.wins}</Typography.Text>
+                  </div>
+                </div>
+                <div>
+                  <Typography.Text type="secondary">Losses</Typography.Text>
+                  <div>
+                    <Typography.Text strong>{duelProfile.stats.losses}</Typography.Text>
+                  </div>
+                </div>
+                <div>
+                  <Typography.Text type="secondary">Winrate</Typography.Text>
+                  <div>
+                    <Typography.Text strong>{duelProfile.stats.winratePercent}%</Typography.Text>
+                  </div>
+                </div>
+                <div>
+                  <Typography.Text type="secondary">Best Streak</Typography.Text>
+                  <div>
+                    <Typography.Text strong>{duelProfile.stats.bestWinStreak}</Typography.Text>
+                  </div>
+                </div>
+              </Space>
+              {duelProfile.recentMatches.length > 0 ? (
+                <div style={{ marginTop: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    Last {duelProfile.recentMatches.length} matches:
+                  </Typography.Text>
+                  <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+                    {duelProfile.recentMatches.map((m) => (
+                      <div
+                        key={m.id}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 13,
+                        }}
+                      >
+                        <span>
+                          {m.won ? "WIN" : "LOSS"} vs <strong>{m.opponentNickname}</strong>
+                        </span>
+                        <span>
+                          {m.myScore} : {m.opponentScore}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </Card>
+          ) : null}
 
           <Space direction="vertical" size="middle" style={{ width: "100%" }}>
             <Link href="/account/change-nickname" style={{ display: "block" }}>

@@ -14,8 +14,8 @@ namespace KaplaoGames.UI.Theme
     }
 
     /// <summary>
-    /// Modern Deep Slate + Electric Cyan / Indigo Gaming UI Theme.
-    /// Loaded from Resources/KaplaoUiTheme or defaults in code.
+    /// Arcade Neo-Brutalism UI Theme following DESIGN.md.
+    /// High contrast via solid #000000 ink borders, zero-blur hard offset shadows, and flat bold tokens.
     /// </summary>
     [CreateAssetMenu(fileName = "KaplaoUiTheme", menuName = "Kaplao/UI Theme")]
     public class KaplaoUiTheme : ScriptableObject
@@ -23,53 +23,87 @@ namespace KaplaoGames.UI.Theme
         public const string ResourcePath = "KaplaoUiTheme";
         static KaplaoUiTheme cached;
 
+        // Exact DESIGN.md Section 3 Tokens
+        public static readonly Color TokenBgVoid = Hex(0x11, 0x11, 0x13);              // #111113
+        public static readonly Color TokenSurfacePanel = Hex(0x1A, 0x1A, 0x1E);        // #1A1A1E
+        public static readonly Color TokenSurfaceRaised = Hex(0x24, 0x24, 0x29);       // #242429
+        public static readonly Color TokenSurfacePaper = Hex(0xF4, 0xF1, 0xEA);        // #F4F1EA
+        public static readonly Color TokenInkBorder = Color.black;                     // #000000
+        public static readonly Color TokenInkDivider = Hex(0x2E, 0x2E, 0x36);          // #2E2E36
+        public static readonly Color TokenInputBorder = Hex(0x3A, 0x3A, 0x44);         // #3A3A44
+
+        public static readonly Color TokenTextPrimary = Hex(0xFA, 0xF9, 0xF6);         // #FAF9F6
+        public static readonly Color TokenTextMuted = Hex(0x9E, 0x9E, 0xA8);           // #9E9EA8
+        public static readonly Color TokenTextDisabled = Hex(0x64, 0x64, 0x6E);        // #64646E
+        public static readonly Color TokenTextOnAccent = Hex(0x09, 0x09, 0x0B);        // #09090B
+
+        public static readonly Color TokenAccentPrimary = Hex(0xFF, 0xE6, 0x00);       // #FFE600
+        public static readonly Color TokenAccentPrimaryHover = Hex(0xFF, 0xF0, 0x4D);  // #FFF04D
+        public static readonly Color TokenAccentDanger = Hex(0xFF, 0x3B, 0x30);        // #FF3B30
+        public static readonly Color TokenAccentSuccess = Hex(0x22, 0xC5, 0x5E);       // #22C55E
+        public static readonly Color TokenAccentSecondary = Hex(0x2A, 0x2A, 0x32);     // #2A2A32
+        public static readonly Color TokenGhostBg = Hex(0x16, 0x16, 0x1A);             // #16161A
+
+        // Section 3.4 Item Rarity Palette
+        public static readonly Color RarityCommon = Hex(0xA1, 0xA1, 0xAA);             // #A1A1AA
+        public static readonly Color RarityRare = Hex(0x3B, 0x82, 0xF6);               // #3B82F6
+        public static readonly Color RarityEpic = Hex(0xD9, 0x46, 0xEF);               // #D946EF
+        public static readonly Color RarityLegendary = Hex(0xFF, 0x95, 0x00);          // #FF9500
+        public static readonly Color RarityMythic = Hex(0xFF, 0x2D, 0x55);             // #FF2D55
+
         public KaplaoUiTheme Palette => this;
-        public Color PrimaryNeon => AccentCyan;
+        public Color PrimaryNeon => AccentPrimary;
 
         [Header("Surfaces & Backgrounds")]
-        public Color BackdropDim = new Color(0x05 / 255f, 0x08 / 255f, 0x11 / 255f, 0.72f);
-        public Color SurfacePrimary = new Color(0x0F / 255f, 0x15 / 255f, 0x24 / 255f, 0.94f);
-        public Color SurfaceCard = new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.95f);
-        public Color SurfaceCardHover = new Color(0x1F / 255f, 0x2C / 255f, 0x4A / 255f, 0.95f);
-        public Color SurfaceCardSelected = new Color(0x1D / 255f, 0x3A / 255f, 0x5F / 255f, 0.98f);
-        public Color HeaderSurface = new Color(0x13 / 255f, 0x1B / 255f, 0x2E / 255f, 0.98f);
-        public Color InputSurface = new Color(0x0A / 255f, 0x0F / 255f, 0x1C / 255f, 0.95f);
-        public Color CodeEditorBackground = new Color(0x0B / 255f, 0x0F / 255f, 0x19 / 255f, 0.98f);
-        public Color CodeSidebarBackground = new Color(0x0F / 255f, 0x14 / 255f, 0x22 / 255f, 0.98f);
+        public Color BackdropDim = new Color(0x09 / 255f, 0x09 / 255f, 0x0B / 255f, 0.78f);
+        public Color SurfacePrimary = TokenSurfacePanel;
+        public Color SurfaceCard = TokenSurfacePanel;
+        public Color SurfaceCardHover = TokenSurfaceRaised;
+        public Color SurfaceCardSelected = TokenSurfaceRaised;
+        public Color HeaderSurface = TokenBgVoid;
+        public Color InputSurface = TokenBgVoid;
+        public Color CodeEditorBackground = TokenBgVoid;
+        public Color CodeSidebarBackground = TokenSurfacePanel;
+        public Color BgVoid = TokenBgVoid;
+        public Color SurfacePaper = TokenSurfacePaper;
 
         [Header("Borders & Shadows")]
-        public Color BorderSubtle = new Color(0x2B / 255f, 0x3B / 255f, 0x5C / 255f, 0.55f);
-        public Color BorderFocus = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.95f);
-        public Color InputBorder = new Color(0x26 / 255f, 0x35 / 255f, 0x52 / 255f, 0.95f);
-        public Color SoftShadowColor = new Color(0f, 0f, 0f, 0.28f);
+        public Color BorderSubtle = TokenInkDivider;
+        public Color BorderFocus = TokenAccentPrimary;
+        public Color InputBorder = TokenInputBorder;
+        public Color InkBorder = TokenInkBorder;
+        public Color SoftShadowColor = TokenInkBorder; // 100% solid #000000, zero blur
 
         [Header("Typography")]
-        public Color TextPrimary = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
-        public Color TextSecondary = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
-        public Color TextMuted = new Color(0x64 / 255f, 0x74 / 255f, 0x8B / 255f, 1f);
-        public Color AccentCyan = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f);
-        public Color AccentIndigo = new Color(0x81 / 255f, 0x8C / 255f, 0xF8 / 255f, 1f);
+        public Color TextPrimary = TokenTextPrimary;
+        public Color TextSecondary = TokenTextMuted;
+        public Color TextMuted = TokenTextMuted;
+        public Color TextOnAccent = TokenTextOnAccent;
+        public Color TextDisabled = TokenTextDisabled;
+        public Color AccentPrimary = TokenAccentPrimary;
+        public Color AccentCyan = TokenAccentPrimary;   // Legacy alias mapped to #FFE600
+        public Color AccentIndigo = TokenAccentPrimary; // Legacy alias mapped to #FFE600
 
-        [Header("Button - Primary (Indigo/Cyan)")]
-        public Color ButtonPrimaryNormal = new Color(0x25 / 255f, 0x63 / 255f, 0xEB / 255f, 1f);
-        public Color ButtonPrimaryHover = new Color(0x3B / 255f, 0x82 / 255f, 0xF6 / 255f, 1f);
-        public Color ButtonPrimaryPress = new Color(0x1D / 255f, 0x4E / 255f, 0xD8 / 255f, 1f);
+        [Header("Button - Primary (Arcade Yellow)")]
+        public Color ButtonPrimaryNormal = TokenAccentPrimary;
+        public Color ButtonPrimaryHover = TokenAccentPrimaryHover;
+        public Color ButtonPrimaryPress = new Color(0xE6 / 255f, 0xCF / 255f, 0x00 / 255f, 1f);
 
-        [Header("Button - Success (Emerald)")]
-        public Color ButtonSuccessNormal = new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 1f);
-        public Color ButtonSuccessHover = new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f);
-        public Color ButtonSuccessPress = new Color(0x05 / 255f, 0x96 / 255f, 0x69 / 255f, 1f);
+        [Header("Button - Success (Arcade Lime)")]
+        public Color ButtonSuccessNormal = TokenAccentSuccess;
+        public Color ButtonSuccessHover = new Color(0x38 / 255f, 0xD8 / 255f, 0x72 / 255f, 1f);
+        public Color ButtonSuccessPress = new Color(0x1A / 255f, 0xA3 / 255f, 0x4D / 255f, 1f);
 
-        [Header("Button - Danger (Ruby)")]
-        public Color ButtonDangerNormal = new Color(0xDC / 255f, 0x26 / 255f, 0x26 / 255f, 1f);
-        public Color ButtonDangerHover = new Color(0xEF / 255f, 0x44 / 255f, 0x44 / 255f, 1f);
-        public Color ButtonDangerPress = new Color(0xB9 / 255f, 0x1C / 255f, 0x1C / 255f, 1f);
+        [Header("Button - Danger (Arcade Red)")]
+        public Color ButtonDangerNormal = TokenAccentDanger;
+        public Color ButtonDangerHover = new Color(0xFF / 255f, 0x57 / 255f, 0x4D / 255f, 1f);
+        public Color ButtonDangerPress = new Color(0xD9 / 255f, 0x2B / 255f, 0x21 / 255f, 1f);
 
-        [Header("Button - Secondary (Slate)")]
-        public Color ButtonSecondaryNormal = new Color(0x1E / 255f, 0x29 / 255f, 0x3B / 255f, 0.95f);
-        public Color ButtonSecondaryHover = new Color(0x28 / 255f, 0x35 / 255f, 0x48 / 255f, 1f);
-        public Color ButtonSecondaryPress = new Color(0x15 / 255f, 0x1D / 255f, 0x2B / 255f, 1f);
-        public Color ButtonSecondaryBorder = new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 0.8f);
+        [Header("Button - Secondary (Charcoal)")]
+        public Color ButtonSecondaryNormal = TokenAccentSecondary;
+        public Color ButtonSecondaryHover = new Color(0x35 / 255f, 0x35 / 255f, 0x3F / 255f, 1f);
+        public Color ButtonSecondaryPress = new Color(0x1F / 255f, 0x1F / 255f, 0x26 / 255f, 1f);
+        public Color ButtonSecondaryBorder = TokenInkBorder;
 
         public static KaplaoUiTheme Instance
         {
@@ -90,22 +124,63 @@ namespace KaplaoGames.UI.Theme
             switch (variant)
             {
                 case KaplaoButtonVariant.Primary:
-                    return (ButtonPrimaryNormal, ButtonPrimaryHover, ButtonPrimaryPress, new Color(0x60 / 255f, 0xA5 / 255f, 0xFA / 255f, 0.7f));
+                    return (ButtonPrimaryNormal, ButtonPrimaryHover, ButtonPrimaryPress, TokenInkBorder);
 
                 case KaplaoButtonVariant.Success:
-                    return (ButtonSuccessNormal, ButtonSuccessHover, ButtonSuccessPress, new Color(0x6E / 255f, 0xE7 / 255f, 0xB7 / 255f, 0.7f));
+                    return (ButtonSuccessNormal, ButtonSuccessHover, ButtonSuccessPress, TokenInkBorder);
 
                 case KaplaoButtonVariant.Danger:
-                    return (ButtonDangerNormal, ButtonDangerHover, ButtonDangerPress, new Color(0xFC / 255f, 0xA5 / 255f, 0xA5 / 255f, 0.7f));
+                    return (ButtonDangerNormal, ButtonDangerHover, ButtonDangerPress, TokenInkBorder);
 
                 case KaplaoButtonVariant.Ghost:
                 case KaplaoButtonVariant.Icon:
-                    return (new Color(1f, 1f, 1f, 0f), new Color(1f, 1f, 1f, 0.12f), new Color(1f, 1f, 1f, 0.22f), new Color(1f, 1f, 1f, 0.15f));
+                    return (TokenGhostBg, TokenSurfaceRaised, TokenBgVoid, TokenInkDivider);
 
                 case KaplaoButtonVariant.Secondary:
                 default:
                     return (ButtonSecondaryNormal, ButtonSecondaryHover, ButtonSecondaryPress, ButtonSecondaryBorder);
             }
         }
+
+        public Color GetButtonTextColor(KaplaoButtonVariant variant, bool interactable = true)
+        {
+            if (!interactable)
+                return TextDisabled;
+
+            switch (variant)
+            {
+                case KaplaoButtonVariant.Primary:
+                case KaplaoButtonVariant.Success:
+                    return TextOnAccent;
+
+                case KaplaoButtonVariant.Ghost:
+                case KaplaoButtonVariant.Icon:
+                    return TextMuted;
+
+                case KaplaoButtonVariant.Danger:
+                case KaplaoButtonVariant.Secondary:
+                default:
+                    return TextPrimary;
+            }
+        }
+
+        public static Color GetRarityColor(string rarity)
+        {
+            switch ((rarity ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "rare":
+                    return RarityRare;
+                case "epic":
+                    return RarityEpic;
+                case "legendary":
+                    return RarityLegendary;
+                case "mythic":
+                    return RarityMythic;
+                default:
+                    return RarityCommon;
+            }
+        }
+
+        static Color Hex(byte r, byte g, byte b, float a = 1f) => new Color(r / 255f, g / 255f, b / 255f, a);
     }
 }

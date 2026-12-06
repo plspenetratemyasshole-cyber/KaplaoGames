@@ -9,9 +9,7 @@ using KaplaoGames.UI.Theme;
 namespace KaplaoGames.UI.Animation
 {
     /// <summary>
-    /// Global scene transition overlay.
-    /// Provides smooth cinematic fade-out / fade-in curtains with loading spinner.
-    /// Self-initializes on startup via RuntimeInitializeOnLoadMethod.
+    /// Global scene transition overlay styled in Arcade Neo-Brutalism (#111113 + #FFE600).
     /// </summary>
     public class KaplaoSceneTransition : MonoBehaviour
     {
@@ -73,7 +71,6 @@ namespace KaplaoGames.UI.Animation
 
             gameObject.AddComponent<GraphicRaycaster>();
 
-            // Fullscreen backdrop
             GameObject bgObj = new GameObject("Curtain", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
             bgObj.transform.SetParent(transform, false);
 
@@ -84,14 +81,13 @@ namespace KaplaoGames.UI.Animation
             bgRt.offsetMax = Vector2.zero;
 
             Image bgImg = bgObj.GetComponent<Image>();
-            bgImg.color = new Color(0x05 / 255f, 0x08 / 255f, 0x11 / 255f, 1f); // #050811
+            bgImg.color = KaplaoUiTheme.TokenBgVoid; // #111113
 
             canvasGroup = bgObj.GetComponent<CanvasGroup>();
             canvasGroup.alpha = 0f;
             canvasGroup.blocksRaycasts = false;
             canvasGroup.interactable = false;
 
-            // Center container
             GameObject centerObj = new GameObject("CenterContent", typeof(RectTransform));
             centerObj.transform.SetParent(bgObj.transform, false);
             RectTransform centerRt = centerObj.GetComponent<RectTransform>();
@@ -100,7 +96,7 @@ namespace KaplaoGames.UI.Animation
             centerRt.pivot = new Vector2(0.5f, 0.5f);
             centerRt.sizeDelta = new Vector2(400f, 200f);
 
-            // Spinner Neon Ring
+            // Sharp Arcade Spinner Frame
             GameObject spinnerObj = new GameObject("Spinner", typeof(RectTransform), typeof(Image));
             spinnerObj.transform.SetParent(centerObj.transform, false);
             spinnerTransform = spinnerObj.GetComponent<RectTransform>();
@@ -108,13 +104,13 @@ namespace KaplaoGames.UI.Animation
             spinnerTransform.anchorMax = new Vector2(0.5f, 0.65f);
             spinnerTransform.pivot = new Vector2(0.5f, 0.5f);
             spinnerTransform.anchoredPosition = Vector2.zero;
-            spinnerTransform.sizeDelta = new Vector2(48f, 48f);
+            spinnerTransform.sizeDelta = new Vector2(44f, 44f);
 
             Image spinnerImg = spinnerObj.GetComponent<Image>();
-            spinnerImg.sprite = KaplaoUiSprites.RoundedBorder(24, 4);
-            spinnerImg.color = new Color(0.22f, 0.74f, 0.97f, 1f); // Neon Cyan #38BDF8
+            spinnerImg.sprite = KaplaoUiSprites.RectBorder(0, 4);
+            spinnerImg.type = Image.Type.Sliced;
+            spinnerImg.color = KaplaoUiTheme.TokenAccentPrimary; // #FFE600
 
-            // Subtitle
             GameObject subObj = new GameObject("Subtitle", typeof(RectTransform), typeof(TextMeshProUGUI));
             subObj.transform.SetParent(centerObj.transform, false);
             RectTransform subRt = subObj.GetComponent<RectTransform>();
@@ -126,10 +122,10 @@ namespace KaplaoGames.UI.Animation
 
             subtitleText = subObj.GetComponent<TextMeshProUGUI>();
             subtitleText.text = "Loading...";
-            subtitleText.fontSize = 20f;
+            subtitleText.fontSize = 16f;
             subtitleText.fontStyle = FontStyles.Bold;
             subtitleText.alignment = TextAlignmentOptions.Center;
-            subtitleText.color = new Color(0.97f, 0.98f, 0.99f, 0.95f);
+            subtitleText.color = KaplaoUiTheme.TokenTextPrimary;
         }
 
         void Update()
@@ -160,7 +156,7 @@ namespace KaplaoGames.UI.Animation
             canvasGroup.blocksRaycasts = true;
 
             LeanTween.cancel(canvasGroup.gameObject);
-            LeanTween.alphaCanvas(canvasGroup, 1f, 0.22f)
+            LeanTween.alphaCanvas(canvasGroup, 1f, 0.14f)
                 .setIgnoreTimeScale(true)
                 .setEaseOutQuad()
                 .setOnComplete(() =>
@@ -213,7 +209,7 @@ namespace KaplaoGames.UI.Animation
             canvasGroup.interactable = false;
 
             LeanTween.cancel(canvasGroup.gameObject);
-            LeanTween.alphaCanvas(canvasGroup, 0f, 0.35f)
+            LeanTween.alphaCanvas(canvasGroup, 0f, 0.16f)
                 .setIgnoreTimeScale(true)
                 .setEaseOutQuad()
                 .setOnComplete(() =>

@@ -9,8 +9,7 @@ namespace KaplaoGames.UI
 {
     /// <summary>
     /// Player profile badge widget in MainMenu (Top-Right of MainPanel).
-    /// Displays current nickname, avatar / skin icon, account sign-in status, and KapCoins balance pill.
-    /// Clicking opens the SettingsPanel.
+    /// Styled in Arcade Neo-Brutalism (DESIGN.md): sharp corners, 2px ink border, 4px hard shadow, no pills.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Kaplao/UI/Profile Badge UI")]
@@ -53,18 +52,20 @@ namespace KaplaoGames.UI
                 rootRect.anchorMax = new Vector2(1f, 1f);
                 rootRect.pivot = new Vector2(1f, 1f);
                 rootRect.anchoredPosition = new Vector2(-24f, -86f);
-                rootRect.sizeDelta = new Vector2(signedIn ? 336f : 236f, 56f);
+                rootRect.sizeDelta = new Vector2(signedIn ? 344f : 240f, 56f);
             }
 
             Image bg = GetComponent<Image>();
             if (bg == null)
                 bg = gameObject.AddComponent<Image>();
-            bg.sprite = KaplaoUiSprites.RoundedRect(12);
+            bg.sprite = KaplaoUiSprites.Rect(4);
             bg.type = Image.Type.Sliced;
-            bg.color = new Color(0x0F / 255f, 0x17 / 255f, 0x2A / 255f, 0.95f);
+            bg.pixelsPerUnitMultiplier = 1f;
+            bg.color = KaplaoUiTheme.TokenSurfacePanel;
             bg.raycastTarget = true;
 
-            KaplaoUiStyler.EnsureChildBorder(transform, 12, 1, new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 0.9f));
+            KaplaoUiStyler.EnsureChildBorder(transform, 4, 2, KaplaoUiTheme.TokenInkBorder);
+            Shadow hardShadow = KaplaoUiStyler.EnsureHardShadow(gameObject, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
 
             if (badgeButton == null)
                 badgeButton = GetComponent<Button>() ?? gameObject.AddComponent<Button>();
@@ -73,10 +74,16 @@ namespace KaplaoGames.UI
             UiButtonLeanScale scale = GetComponent<UiButtonLeanScale>();
             if (scale == null)
                 scale = gameObject.AddComponent<UiButtonLeanScale>();
-            scale.SetBaseColors(bg.color, new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 0.9f));
-            scale.SetScale(1.02f, 0.985f);
+            scale.SetButtonColors(
+                KaplaoUiTheme.TokenSurfacePanel,
+                KaplaoUiTheme.TokenSurfaceRaised,
+                KaplaoUiTheme.TokenBgVoid,
+                KaplaoUiTheme.TokenInkBorder);
+            scale.SetScale(1f, 1f);
+            scale.SetPressDisplacement(true);
+            scale.SetShadow(hardShadow, new Vector2(4f, -4f), enabled: true);
 
-            // Avatar Container
+            // Sharp Square Avatar Stamp
             Transform avatarTrans = transform.Find("AvatarCircle");
             GameObject avatarObj;
             if (avatarTrans == null)
@@ -96,12 +103,12 @@ namespace KaplaoGames.UI
             avRect.sizeDelta = new Vector2(36f, 36f);
 
             avatarImage = avatarObj.GetComponent<Image>();
-            avatarImage.sprite = KaplaoUiSprites.Circle();
-            avatarImage.type = Image.Type.Simple;
-            avatarImage.color = new Color(0x1D / 255f, 0x4E / 255f, 0xD8 / 255f, 1f);
+            avatarImage.sprite = KaplaoUiSprites.Rect(2);
+            avatarImage.type = Image.Type.Sliced;
+            avatarImage.color = KaplaoUiTheme.TokenAccentPrimary;
             avatarImage.raycastTarget = false;
+            KaplaoUiStyler.EnsureChildBorder(avatarObj.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
 
-            // Avatar Letter
             Transform letterTrans = avatarObj.transform.Find("AvatarLetter");
             GameObject letterObj;
             if (letterTrans == null)
@@ -121,9 +128,9 @@ namespace KaplaoGames.UI
 
             avatarLetterText = letterObj.GetComponent<TextMeshProUGUI>();
             avatarLetterText.alignment = TextAlignmentOptions.Center;
-            avatarLetterText.fontSize = 17f;
+            avatarLetterText.fontSize = 16f;
             avatarLetterText.fontStyle = FontStyles.Bold;
-            avatarLetterText.color = Color.white;
+            avatarLetterText.color = KaplaoUiTheme.TokenTextOnAccent;
             avatarLetterText.raycastTarget = false;
 
             // Nickname Label
@@ -143,14 +150,14 @@ namespace KaplaoGames.UI
             nickRect.anchorMax = new Vector2(1f, 1f);
             nickRect.pivot = new Vector2(0f, 0.5f);
             nickRect.offsetMin = new Vector2(56f, 2f);
-            nickRect.offsetMax = new Vector2(signedIn ? -114f : -10f, -6f);
+            nickRect.offsetMax = new Vector2(signedIn ? -116f : -12f, -6f);
 
             nicknameLabel = nickObj.GetComponent<TextMeshProUGUI>();
-            nicknameLabel.fontSize = 15.5f;
+            nicknameLabel.fontSize = 16f;
             nicknameLabel.fontStyle = FontStyles.Bold;
-            nicknameLabel.color = Color.white;
+            nicknameLabel.color = KaplaoUiTheme.TokenTextPrimary;
             nicknameLabel.alignment = TextAlignmentOptions.MidlineLeft;
-            nicknameLabel.overflowMode = TextOverflowModes.Overflow;
+            nicknameLabel.overflowMode = TextOverflowModes.Ellipsis;
             nicknameLabel.textWrappingMode = TextWrappingModes.NoWrap;
             nicknameLabel.raycastTarget = false;
 
@@ -171,9 +178,9 @@ namespace KaplaoGames.UI
             scRect.anchorMax = new Vector2(1f, 0.5f);
             scRect.pivot = new Vector2(0f, 0.5f);
             scRect.offsetMin = new Vector2(56f, 6f);
-            scRect.offsetMax = new Vector2(signedIn ? -114f : -10f, -2f);
+            scRect.offsetMax = new Vector2(signedIn ? -116f : -12f, -2f);
 
-            // Dot
+            // Sharp Status Square
             Transform dotTrans = statusContObj.transform.Find("StatusDot");
             GameObject dotObj;
             if (dotTrans == null)
@@ -193,9 +200,9 @@ namespace KaplaoGames.UI
             dotRect.sizeDelta = new Vector2(8f, 8f);
 
             statusIndicatorDot = dotObj.GetComponent<Image>();
-            statusIndicatorDot.sprite = KaplaoUiSprites.Circle();
+            statusIndicatorDot.sprite = KaplaoUiSprites.Rect(0);
             statusIndicatorDot.type = Image.Type.Simple;
-            statusIndicatorDot.color = new Color(0.20f, 0.83f, 0.60f, 1f);
+            statusIndicatorDot.color = KaplaoUiTheme.TokenAccentSuccess;
             statusIndicatorDot.raycastTarget = false;
 
             // Status Text
@@ -218,11 +225,11 @@ namespace KaplaoGames.UI
 
             statusLabel = statTextObj.GetComponent<TextMeshProUGUI>();
             statusLabel.fontSize = 12f;
-            statusLabel.color = new Color(0.58f, 0.64f, 0.72f, 1f);
+            statusLabel.color = KaplaoUiTheme.TokenTextMuted;
             statusLabel.alignment = TextAlignmentOptions.MidlineLeft;
             statusLabel.raycastTarget = false;
 
-            // KapCoins Pill
+            // Sharp KapCoins Tag (0px corners, #FFE600 fill, #09090B text, 2px black border)
             Transform pillTrans = transform.Find("CoinsPill");
             if (pillTrans == null)
             {
@@ -242,16 +249,16 @@ namespace KaplaoGames.UI
             pillRt.sizeDelta = new Vector2(96f, 28f);
 
             Image pillImg = coinsPillObject.GetComponent<Image>();
-            pillImg.sprite = KaplaoUiSprites.Pill();
+            pillImg.sprite = KaplaoUiSprites.Rect(0);
             pillImg.type = Image.Type.Sliced;
-            pillImg.color = new Color(0x2A / 255f, 0x1F / 255f, 0x0A / 255f, 0.96f);
+            pillImg.color = KaplaoUiTheme.TokenAccentPrimary;
             pillImg.raycastTarget = false;
 
             KaplaoUiStyler.EnsureChildBorder(
                 coinsPillObject.transform,
-                14,
-                1,
-                new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 0.75f));
+                0,
+                2,
+                KaplaoUiTheme.TokenInkBorder);
 
             Transform coinsTxtTrans = coinsPillObject.transform.Find("CoinsLabel");
             GameObject coinsTxtObj;
@@ -272,9 +279,9 @@ namespace KaplaoGames.UI
             ctRt.offsetMax = new Vector2(-6f, 0f);
 
             coinsLabel = coinsTxtObj.GetComponent<TextMeshProUGUI>();
-            coinsLabel.fontSize = 12.5f;
+            coinsLabel.fontSize = 12f;
             coinsLabel.fontStyle = FontStyles.Bold;
-            coinsLabel.color = new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f);
+            coinsLabel.color = KaplaoUiTheme.TokenTextOnAccent;
             coinsLabel.alignment = TextAlignmentOptions.Center;
             coinsLabel.textWrappingMode = TextWrappingModes.NoWrap;
             coinsLabel.raycastTarget = false;
@@ -326,13 +333,13 @@ namespace KaplaoGames.UI
 
             RectTransform rootRect = GetComponent<RectTransform>();
             if (rootRect != null)
-                rootRect.sizeDelta = new Vector2(signedIn ? 336f : 236f, 56f);
+                rootRect.sizeDelta = new Vector2(signedIn ? 344f : 240f, 56f);
 
             if (nicknameLabel != null)
             {
                 RectTransform nickRt = nicknameLabel.GetComponent<RectTransform>();
                 if (nickRt != null)
-                    nickRt.offsetMax = new Vector2(signedIn ? -114f : -10f, -6f);
+                    nickRt.offsetMax = new Vector2(signedIn ? -116f : -12f, -6f);
 
                 nicknameLabel.text = nick;
                 NicknameStyle.Apply(nicknameLabel, PlayerSession.AccountEmail, PlayerSession.CachedNicknamePreset);
@@ -340,7 +347,7 @@ namespace KaplaoGames.UI
 
             Transform sc = transform.Find("StatusContainer");
             if (sc != null && sc.TryGetComponent(out RectTransform scRt))
-                scRt.offsetMax = new Vector2(signedIn ? -114f : -10f, -2f);
+                scRt.offsetMax = new Vector2(signedIn ? -116f : -12f, -2f);
 
             if (avatarLetterText != null)
                 avatarLetterText.text = nick.Length > 0 ? nick.Substring(0, 1).ToUpperInvariant() : "G";
@@ -351,15 +358,15 @@ namespace KaplaoGames.UI
                     ? GameLocalization.Get("Signed in")
                     : GameLocalization.Get("Guest • Sign in");
                 statusLabel.color = signedIn
-                    ? new Color(0.20f, 0.83f, 0.60f, 1f)
-                    : new Color(0.58f, 0.64f, 0.72f, 1f);
+                    ? KaplaoUiTheme.TokenAccentSuccess
+                    : KaplaoUiTheme.TokenTextMuted;
             }
 
             if (statusIndicatorDot != null)
             {
                 statusIndicatorDot.color = signedIn
-                    ? new Color(0.20f, 0.83f, 0.60f, 1f)
-                    : new Color(0.39f, 0.45f, 0.55f, 1f);
+                    ? KaplaoUiTheme.TokenAccentSuccess
+                    : KaplaoUiTheme.TokenTextDisabled;
             }
 
             if (coinsPillObject != null)

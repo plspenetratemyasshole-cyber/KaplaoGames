@@ -15,8 +15,8 @@ namespace KaplaoGames.UI.Animation
     }
 
     /// <summary>
-    /// Global animated toast notification banner.
-    /// Appears at top-center, holds for 2.2 seconds, and smoothly fades out.
+    /// Global Neo-Brutalist toast notification banner (DESIGN.md 7.6).
+    /// Sharp 2px rectangle, 2px solid #000000 border, 4px -4px hard shadow, semantic fill.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Kaplao/UI/Toast")]
@@ -42,10 +42,7 @@ namespace KaplaoGames.UI.Animation
                 instance.Display(message, type, duration);
         }
 
-        public static void ShowSuccess(string message)
-        {
-            Show(message, ToastType.Success, 2.2f);
-        }
+        public static void ShowSuccess(string message) => Show(message, ToastType.Success, 2.2f);
         public static void ShowWarning(string message) => Show(message, ToastType.Warning, 2.8f);
         public static void ShowError(string message) => Show(message, ToastType.Error, 3.2f);
 
@@ -97,31 +94,26 @@ namespace KaplaoGames.UI.Animation
             container = rootRect;
 
             background = gameObject.GetComponent<Image>() ?? gameObject.AddComponent<Image>();
-            background.sprite = KaplaoUiSprites.RoundedRect(14);
+            background.sprite = KaplaoUiSprites.Rect(2);
             background.type = Image.Type.Sliced;
-            background.color = new Color(0x0F / 255f, 0x15 / 255f, 0x24 / 255f, 0.98f);
+            background.color = KaplaoUiTheme.TokenSurfacePanel;
             background.raycastTarget = false;
 
-            GameObject borderObj = new GameObject("UI_Border", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            borderObj.transform.SetParent(transform, false);
-            RectTransform borderRect = borderObj.GetComponent<RectTransform>();
-            borderRect.anchorMin = Vector2.zero;
-            borderRect.anchorMax = Vector2.one;
-            borderRect.sizeDelta = Vector2.zero;
-            border = borderObj.GetComponent<Image>();
-            border.sprite = KaplaoUiSprites.RoundedBorder(14, 2);
-            border.type = Image.Type.Sliced;
-            border.raycastTarget = false;
-            border.color = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.9f);
-            borderObj.GetComponent<LayoutElement>().ignoreLayout = true;
+            KaplaoUiStyler.EnsureHardShadow(gameObject, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
+            border = KaplaoUiStyler.EnsureChildBorder(transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
 
-            GameObject textObj = new GameObject("MessageText", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObj.transform.SetParent(transform, false);
+            Transform existingText = transform.Find("MessageText");
+            GameObject textObj = existingText != null
+                ? existingText.gameObject
+                : new GameObject("MessageText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            if (existingText == null)
+                textObj.transform.SetParent(transform, false);
+
             RectTransform textRect = textObj.GetComponent<RectTransform>();
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(18f, 0f);
-            textRect.offsetMax = new Vector2(-18f, 0f);
+            textRect.offsetMin = new Vector2(16f, 0f);
+            textRect.offsetMax = new Vector2(-16f, 0f);
 
             messageLabel = textObj.GetComponent<TextMeshProUGUI>();
             Canvas parentCanvas = GetComponentInParent<Canvas>();
@@ -137,9 +129,10 @@ namespace KaplaoGames.UI.Animation
                     }
                 }
             }
-            messageLabel.fontSize = 15f;
+            messageLabel.fontSize = 14f;
+            messageLabel.fontStyle = FontStyles.Bold;
             messageLabel.alignment = TextAlignmentOptions.Center;
-            messageLabel.color = Color.white;
+            messageLabel.color = KaplaoUiTheme.TokenTextPrimary;
             messageLabel.raycastTarget = false;
 
             canvasGroup = gameObject.GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
@@ -157,19 +150,46 @@ namespace KaplaoGames.UI.Animation
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
 
-            if (messageLabel != null)
-                messageLabel.text = message;
-
-            Color borderColor = type switch
+            Color bgColor;
+            Color txtColor;
+            switch (type)
             {
-                ToastType.Success => new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 0.95f),
-                ToastType.Warning => new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 0.95f),
-                ToastType.Error => new Color(0xEF / 255f, 0x44 / 255f, 0x44 / 255f, 0.95f),
-                _ => new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.95f)
-            };
+                case ToastType.Success:
+                    bgColor = KaplaoUiTheme.TokenAccentSuccess;
+                    txtColor = KaplaoUiTheme.TokenTextOnAccent;
+                    break;
+                case ToastType.Warning:
+                    bgColor = KaplaoUiTheme.TokenAccentPrimary;
+                    txtColor = KaplaoUiTheme.TokenTextOnAccent;
+                    break;
+                case ToastType.Error:
+                    bgColor = KaplaoUiTheme.TokenAccentDanger;
+                    txtColor = KaplaoUiTheme.TokenTextPrimary;
+                    break;
+                default:
+                    bgColor = KaplaoUiTheme.TokenSurfacePanel;
+                    txtColor = KaplaoUiTheme.TokenTextPrimary;
+                    break;
+            }
 
+            if (background != null)
+            {
+                background.sprite = KaplaoUiSprites.Rect(2);
+                background.type = Image.Type.Sliced;
+                background.color = bgColor;
+            }
             if (border != null)
-                border.color = borderColor;
+            {
+                border.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                border.color = KaplaoUiTheme.TokenInkBorder;
+            }
+            if (messageLabel != null)
+            {
+                messageLabel.text = message;
+                messageLabel.fontSize = 14f;
+                messageLabel.fontStyle = FontStyles.Bold;
+                messageLabel.color = txtColor;
+            }
 
             activeRoutine = StartCoroutine(ToastRoutine(duration));
         }
@@ -182,22 +202,22 @@ namespace KaplaoGames.UI.Animation
             LeanTween.cancel(container.gameObject);
 
             Vector3 restPos = new Vector3(0f, -24f, 0f);
-            container.anchoredPosition3D = restPos + new Vector3(0f, 30f, 0f);
+            container.anchoredPosition3D = restPos + new Vector3(0f, 24f, 0f);
             canvasGroup.alpha = 0f;
 
-            LeanTween.move(container, restPos, 0.22f)
+            LeanTween.move(container, restPos, 0.14f)
                 .setIgnoreTimeScale(true)
                 .setEase(LeanTweenType.easeOutBack);
-            LeanTween.alphaCanvas(canvasGroup, 1f, 0.18f)
+            LeanTween.alphaCanvas(canvasGroup, 1f, 0.12f)
                 .setIgnoreTimeScale(true);
 
             yield return new WaitForSecondsRealtime(holdSeconds);
 
-            LeanTween.move(container, restPos + new Vector3(0f, 20f, 0f), 0.18f)
+            LeanTween.move(container, restPos + new Vector3(0f, 18f, 0f), 0.12f)
                 .setIgnoreTimeScale(true)
                 .setEase(LeanTweenType.easeInQuad);
             yield return new WaitForSecondsRealtime(
-                LeanTween.alphaCanvas(canvasGroup, 0f, 0.18f).setIgnoreTimeScale(true).time);
+                LeanTween.alphaCanvas(canvasGroup, 0f, 0.12f).setIgnoreTimeScale(true).time);
 
             gameObject.SetActive(false);
             activeRoutine = null;

@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -6,25 +7,27 @@ using KaplaoGames.UI.Theme;
 namespace KaplaoGames.UI.Animation
 {
     /// <summary>
-    /// Playful hover card interaction and cyan active border for Runner Skin cards in SettingsPanel.
-    /// Scales to 1.12 on hover and lights up an Electric Cyan border when selected.
+    /// Tactile hover card and #FFE600 active highlight for Runner Skin cards and Random toggle in SettingsPanel.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Toggle))]
     [AddComponentMenu("Kaplao/UI/Skin Card Hover")]
     public class KaplaoSkinCardHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
-        [SerializeField] float hoverScale = 1.10f;
-        [SerializeField] float responseSpeed = 18f;
+        [SerializeField] float hoverScale = 1.04f;
+        [SerializeField] float responseSpeed = 28f;
 
         Toggle toggle;
+        Image bgImage;
         Image borderImage;
+        TextMeshProUGUI randomLabel;
+        bool isRandomToggle;
         float currentScale = 1f;
         float targetScale = 1f;
         bool isHovered;
 
-        static readonly Color SelectedBorderColor = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.95f); // #38BDF8
-        static readonly Color UnselectedBorderColor = new Color(0x2B / 255f, 0x3B / 255f, 0x5C / 255f, 0.40f);
+        static readonly Color SelectedBorderColor = KaplaoUiTheme.TokenAccentPrimary; // #FFE600
+        static readonly Color UnselectedBorderColor = KaplaoUiTheme.TokenInkDivider;  // #2E2E36
 
         void Awake()
         {
@@ -59,21 +62,35 @@ namespace KaplaoGames.UI.Animation
 
         public void EnsureBorder()
         {
+            isRandomToggle = name.Contains("Random") || name.Contains("Rnd");
             if (TryGetComponent(out Image bgImg))
             {
-                bgImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                bgImage = bgImg;
+                bgImg.sprite = KaplaoUiSprites.Rect(2);
                 bgImg.type = Image.Type.Sliced;
-                bgImg.pixelsPerUnitMultiplier = 1.4f;
-                bgImg.color = new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 1f);
+                bgImg.pixelsPerUnitMultiplier = 1f;
+                bgImg.color = isRandomToggle ? KaplaoUiTheme.TokenSurfaceRaised : KaplaoUiTheme.TokenBgVoid;
             }
+
+            if (isRandomToggle)
+                randomLabel = GetComponentInChildren<TextMeshProUGUI>(true);
 
             Transform checkmark = transform.Find("Checkmark");
             if (checkmark != null && checkmark.TryGetComponent(out Image chkImg))
             {
-                chkImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                chkImg.sprite = KaplaoUiSprites.Rect(2);
                 chkImg.type = Image.Type.Sliced;
-                chkImg.pixelsPerUnitMultiplier = 1.4f;
-                chkImg.color = new Color(0.22f, 0.74f, 0.97f, 0.35f);
+                chkImg.pixelsPerUnitMultiplier = 1f;
+                if (isRandomToggle)
+                {
+                    // Drive Random button state explicitly via bgImage + label color so white-on-yellow never occurs.
+                    chkImg.color = Color.clear;
+                    chkImg.raycastTarget = false;
+                }
+                else
+                {
+                    chkImg.color = new Color(KaplaoUiTheme.TokenAccentPrimary.r, KaplaoUiTheme.TokenAccentPrimary.g, KaplaoUiTheme.TokenAccentPrimary.b, 0.25f);
+                }
             }
 
             Transform btnGlow = transform.Find("UI_BtnGlow");
@@ -113,9 +130,9 @@ namespace KaplaoGames.UI.Animation
             rect.offsetMax = Vector2.zero;
 
             borderImage = border.GetComponent<Image>();
-            borderImage.sprite = KaplaoUiSprites.RoundedBorder(10, 2);
+            borderImage.sprite = KaplaoUiSprites.RectBorder(2, 2);
             borderImage.type = Image.Type.Sliced;
-            borderImage.pixelsPerUnitMultiplier = 1.4f;
+            borderImage.pixelsPerUnitMultiplier = 1f;
             borderImage.raycastTarget = false;
 
             LayoutElement le = border.GetComponent<LayoutElement>();
@@ -145,7 +162,18 @@ namespace KaplaoGames.UI.Animation
             EnsureBorder();
             if (borderImage != null)
             {
-                borderImage.color = isOn ? SelectedBorderColor : UnselectedBorderColor;
+                borderImage.color = isOn ? SelectedBorderColor : (isRandomToggle ? KaplaoUiTheme.TokenInkBorder : UnselectedBorderColor);
+            }
+
+            if (isRandomToggle)
+            {
+                if (bgImage != null)
+                    bgImage.color = isOn ? KaplaoUiTheme.TokenAccentPrimary : KaplaoUiTheme.TokenSurfaceRaised;
+                if (randomLabel != null)
+                {
+                    randomLabel.color = isOn ? KaplaoUiTheme.TokenTextOnAccent : KaplaoUiTheme.TokenTextPrimary;
+                    randomLabel.fontStyle |= FontStyles.Bold;
+                }
             }
         }
 

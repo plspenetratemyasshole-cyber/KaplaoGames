@@ -17,12 +17,12 @@ namespace KaplaoGames.UI
         static KaplaoToggleButtonStyle cached;
 
         [Header("Button background")]
-        [SerializeField] Color offColor = new Color(0x1E / 255f, 0x29 / 255f, 0x3B / 255f, 1f);
-        [SerializeField] Color onColor = new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 1f);
+        [SerializeField] Color offColor = new Color(0x2A / 255f, 0x2A / 255f, 0x32 / 255f, 1f);
+        [SerializeField] Color onColor = new Color(0x22 / 255f, 0xC5 / 255f, 0x5E / 255f, 1f);
 
         [Header("Button text (optional)")]
-        [SerializeField] Color offTextColor = new Color(0xCB / 255f, 0xD5 / 255f, 0xE1 / 255f, 1f);
-        [SerializeField] Color onTextColor = Color.white;
+        [SerializeField] Color offTextColor = new Color(0xFA / 255f, 0xF9 / 255f, 0xF6 / 255f, 1f);
+        [SerializeField] Color onTextColor = new Color(0x09 / 255f, 0x09 / 255f, 0x0B / 255f, 1f);
 
         public Color OffColor => offColor;
         public Color OnColor => onColor;
@@ -51,18 +51,19 @@ namespace KaplaoGames.UI
             KaplaoToggleButtonStyle style = Load();
             Color background = style != null
                 ? (on ? style.onColor : style.offColor)
-                : (on ? new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 1f) : new Color(0x1E / 255f, 0x29 / 255f, 0x3B / 255f, 1f));
+                : (on ? Theme.KaplaoUiTheme.TokenAccentSuccess : Theme.KaplaoUiTheme.TokenAccentSecondary);
             Color textColor = style != null
                 ? (on ? style.onTextColor : style.offTextColor)
-                : (on ? Color.white : new Color(0xCB / 255f, 0xD5 / 255f, 0xE1 / 255f, 1f));
+                : (on ? Theme.KaplaoUiTheme.TokenTextOnAccent : Theme.KaplaoUiTheme.TokenTextPrimary);
 
-            Color borderColor = on
-                ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f)
-                : new Color(0x47 / 255f, 0x55 / 255f, 0x69 / 255f, 1f);
+            Color borderColor = Theme.KaplaoUiTheme.TokenInkBorder;
 
             if (button.TryGetComponent(out UiButtonLeanScale scale))
             {
                 scale.SetBaseColors(background, borderColor);
+                TextMeshProUGUI lbl = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (lbl != null)
+                    scale.SetManagedLabel(lbl, textColor);
             }
             else
             {

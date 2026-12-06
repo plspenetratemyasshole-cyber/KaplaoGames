@@ -1,0 +1,13 @@
+{
+  "hostId": "home-pc-1",
+  "websiteUrl": "https://kaplao.ru",
+  "gameServerSecret": "PASTE_YOUR_GAME_SERVER_SECRET_HERE",
+  "publicIp": "127.0.0.1",
+  "serverExePath": "../Builds/Server/KaplaoServer.exe",
+  "portRangeStart": 26001,
+  "portRangeEnd": 26010,
+  "maxConcurrentMatches": 4,
+  "pollIntervalMs": 2000,
+  "matchStartupTimeoutSec": 30,
+  "matchMaxDurationMin": 25
+}

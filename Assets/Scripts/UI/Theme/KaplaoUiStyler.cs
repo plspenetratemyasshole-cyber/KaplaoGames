@@ -7,7 +7,7 @@ using KaplaoGames.UI.Animation;
 namespace KaplaoGames.UI.Theme
 {
     /// <summary>
-    /// Universal styling utility for Kaplao modern UI.
+    /// Universal styling utility for Kaplao Arcade Neo-Brutalist UI (DESIGN.md).
     /// Works both in Editor upgrade tools and dynamically at runtime.
     /// </summary>
     public static class KaplaoUiStyler
@@ -73,7 +73,6 @@ namespace KaplaoGames.UI.Theme
             string name = img.gameObject.name;
             string parentName = img.transform.parent != null ? img.transform.parent.name : string.Empty;
 
-            // 1. Ancestor check: UsualToolSlots, CreateToolSlots, SelectionMovePad, MobileJoystick, SelectionToolbar
             if (HasAncestorName(img.transform, "UsualToolSlots") ||
                 HasAncestorName(img.transform, "CreateToolSlots") ||
                 HasAncestorName(img.transform, "SelectionMovePad") ||
@@ -82,7 +81,6 @@ namespace KaplaoGames.UI.Theme
                 return true;
             }
 
-            // 2. Specific button names or icons
             if (name.StartsWith("Slot", StringComparison.OrdinalIgnoreCase) ||
                 name.IndexOf("Slot", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 name.Equals("LayerPrevButton", StringComparison.OrdinalIgnoreCase) ||
@@ -100,7 +98,6 @@ namespace KaplaoGames.UI.Theme
                 return true;
             }
 
-            // 3. Skin previews & color picker
             if (name.StartsWith("SkinToggle", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("SkinRandomToggle", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("Preview", StringComparison.OrdinalIgnoreCase) ||
@@ -118,7 +115,6 @@ namespace KaplaoGames.UI.Theme
                 return true;
             }
 
-            // 4. Cursors, block previews, twist
             if (name.Equals("Twist", StringComparison.OrdinalIgnoreCase) ||
                 name.Contains("FileTree") || name.Contains("Cursor") ||
                 name.Equals("TexturePreview", StringComparison.OrdinalIgnoreCase) ||
@@ -157,7 +153,7 @@ namespace KaplaoGames.UI.Theme
             return false;
         }
 
-        public static void StylePanel(GameObject panel, bool withShadow = true, bool withHeaderGlow = true, bool forceReplaceSprite = true)
+        public static void StylePanel(GameObject panel, bool withShadow = true, bool withHeaderGlow = false, bool forceReplaceSprite = true)
         {
             if (panel == null)
                 return;
@@ -170,32 +166,33 @@ namespace KaplaoGames.UI.Theme
 
             if (CanSafelyReplaceSprite(image, forceReplaceSprite))
             {
-                image.sprite = KaplaoUiSprites.RoundedRect(16);
+                image.sprite = KaplaoUiSprites.Rect(4);
                 image.type = Image.Type.Sliced;
-                image.pixelsPerUnitMultiplier = 14f / 16f;
+                image.pixelsPerUnitMultiplier = 1f;
             }
             image.color = theme.SurfacePrimary;
 
-            // Border
-            EnsureChildBorder(panel.transform, 16, 2, theme.BorderSubtle);
+            // 3px solid #000000 ink border
+            EnsureChildBorder(panel.transform, 4, 3, KaplaoUiTheme.TokenInkBorder);
 
-            // Top Glow
-            if (withHeaderGlow)
-            {
-                EnsureChildTopGlow(panel.transform, 16);
-            }
+            // Header glow & legacy soft shadow child objects are strictly banned by DESIGN.md
+            DestroyChildIfExists(panel.transform, "UI_TopGlow");
+            DestroyChildIfExists(panel.transform, "UI_Shadow");
 
-            // Soft Shadow
             if (withShadow)
             {
-                EnsureChildShadow(panel.transform, 18, 16, theme.SoftShadowColor);
+                EnsureHardShadow(panel, new Vector2(8f, -8f), KaplaoUiTheme.TokenInkBorder);
+            }
+            else
+            {
+                RemoveHardShadow(panel);
             }
 
             KaplaoUiStyledElement marker = panel.GetComponent<KaplaoUiStyledElement>() ?? panel.AddComponent<KaplaoUiStyledElement>();
             marker.ElementType = StyledElementType.Panel;
-            marker.Radius = 16;
+            marker.Radius = 4;
             marker.WithShadow = withShadow;
-            marker.WithHeaderGlow = withHeaderGlow;
+            marker.WithHeaderGlow = false;
         }
 
         public static void StyleBackdrop(Image dimImage)
@@ -215,7 +212,6 @@ namespace KaplaoGames.UI.Theme
             if (rt == null) return;
             Vector2 newPivot = new Vector2(0.5f, 0.5f);
             if ((rt.pivot - newPivot).sqrMagnitude < 0.0001f) return;
-            // Skip elements driven by RobloxStyleRect (RobloxStyleRect overwrites pivot in Update)
             if (rt.GetComponent("RobloxStyleRect") != null) return;
 
             Vector2 size = rt.rect.size;
@@ -241,18 +237,19 @@ namespace KaplaoGames.UI.Theme
 
             KaplaoUiTheme theme = KaplaoUiTheme.Instance;
             var (normal, hover, press, border) = theme.GetButtonColors(variant);
+            bool isGhostOrIcon = variant == KaplaoButtonVariant.Ghost || variant == KaplaoButtonVariant.Icon;
 
             Image image = button.targetGraphic as Image ?? button.GetComponent<Image>();
             bool isProtected = IsProtectedArtImage(image);
+            int radius = isGhostOrIcon ? 2 : 2;
 
             if (image != null)
             {
                 if (!isProtected && CanSafelyReplaceSprite(image, forceReplaceSprite))
                 {
-                    int radius = variant == KaplaoButtonVariant.Ghost || variant == KaplaoButtonVariant.Icon ? 8 : 10;
-                    image.sprite = KaplaoUiSprites.RoundedRect(radius);
+                    image.sprite = KaplaoUiSprites.Rect(radius);
                     image.type = Image.Type.Sliced;
-                    image.pixelsPerUnitMultiplier = 14f / radius;
+                    image.pixelsPerUnitMultiplier = 1f;
                     image.color = normal;
                 }
                 else if (isProtected)
@@ -268,64 +265,79 @@ namespace KaplaoGames.UI.Theme
 
             ColorBlock colors = button.colors;
             colors.colorMultiplier = 1f;
-            colors.fadeDuration = 0.1f;
+            colors.fadeDuration = 0.08f;
             colors.normalColor = Color.white;
             colors.highlightedColor = Color.white;
             colors.pressedColor = Color.white;
             colors.selectedColor = Color.white;
-            colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+            colors.disabledColor = Color.white;
             button.colors = colors;
 
-            if (!isProtected && variant != KaplaoButtonVariant.Ghost && variant != KaplaoButtonVariant.Icon)
+            if (!isProtected)
             {
-                EnsureChildBorder(button.transform, 10, 2, border);
+                EnsureChildBorder(button.transform, radius, 2, border);
             }
-            else if (isProtected)
+            else
             {
-                Transform oldBorder = button.transform.Find("UI_Border");
-                if (oldBorder != null)
-                {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(oldBorder.gameObject);
-                    else UnityEngine.Object.DestroyImmediate(oldBorder.gameObject);
-                }
+                DestroyChildIfExists(button.transform, "UI_Border");
             }
 
-            // UI_BtnGlow is removed completely from all buttons
-            Transform oldGlow = button.transform.Find("UI_BtnGlow");
-            if (oldGlow != null)
+            DestroyChildIfExists(button.transform, "UI_BtnGlow");
+
+            // Remove SaaS ripple effect if present
+            KaplaoUiButtonRipple oldRipple = button.GetComponent<KaplaoUiButtonRipple>();
+            if (oldRipple != null)
             {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(oldGlow.gameObject);
-                else UnityEngine.Object.DestroyImmediate(oldGlow.gameObject);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(oldRipple);
+                else UnityEngine.Object.DestroyImmediate(oldRipple);
+            }
+
+            Shadow hardShadow = null;
+            bool hasShadow = !isProtected && !isGhostOrIcon;
+            if (hasShadow)
+            {
+                hardShadow = EnsureHardShadow(button.gameObject, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
+            }
+            else
+            {
+                RemoveHardShadow(button.gameObject);
             }
 
             TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
+            Color labelColor = theme.GetButtonTextColor(variant, button.interactable);
             if (label != null)
             {
-                label.color = theme.TextPrimary;
+                label.color = labelColor;
                 label.alignment = TextAlignmentOptions.Center;
                 label.raycastTarget = false;
 
+                RectTransform labelRt = label.rectTransform;
+                if (labelRt != null && !isProtected && labelRt.anchorMin.x < labelRt.anchorMax.x - 0.05f)
+                {
+                    if (labelRt.offsetMin.x < 8f)
+                        labelRt.offsetMin = new Vector2(8f, labelRt.offsetMin.y);
+                    if (labelRt.offsetMax.x > -8f)
+                        labelRt.offsetMax = new Vector2(-8f, labelRt.offsetMax.y);
+                }
+
+                float targetMax = (btnRt != null && btnRt.rect.width > 0f && btnRt.rect.width < 85f) ? 13f : 15f;
+                if (label.fontSize >= 16f && (btnRt == null || btnRt.rect.width <= 0f || btnRt.rect.width >= 170f))
+                    targetMax = 16f;
+
                 label.enableAutoSizing = true;
-                label.fontSizeMax = Mathf.Clamp(label.fontSize, 13f, 22f);
-                label.fontSizeMin = Mathf.Max(8f, label.fontSizeMax * 0.6f);
+                label.fontSizeMax = targetMax;
+                label.fontSizeMin = Mathf.Min(10f, targetMax);
                 label.overflowMode = TextOverflowModes.Ellipsis;
                 label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.fontStyle |= FontStyles.Bold;
 
-                RectTransform btnRect = button.GetComponent<RectTransform>();
-                if (btnRect != null && btnRect.rect.width > 0f && btnRect.rect.width < 85f)
+                // Remove muddy shadows on button text (especially dark text on yellow/lime)
+                Shadow txtShadow = label.GetComponent<Shadow>();
+                if (txtShadow != null)
                 {
-                    label.fontStyle &= ~FontStyles.Bold;
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(txtShadow);
+                    else UnityEngine.Object.DestroyImmediate(txtShadow);
                 }
-                else
-                {
-                    label.fontStyle |= FontStyles.Bold;
-                }
-
-                Shadow shadow = label.GetComponent<Shadow>();
-                if (shadow == null)
-                    shadow = label.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = new Color(0f, 0f, 0f, 0.45f);
-                shadow.effectDistance = new Vector2(1f, -1f);
             }
 
             UiButtonLeanScale scale = button.GetComponent<UiButtonLeanScale>();
@@ -334,23 +346,27 @@ namespace KaplaoGames.UI.Theme
 
             if (isProtected)
             {
+                scale.SetScale(1.05f, 0.95f);
                 scale.SetBaseColors(Color.white, Color.clear);
+                scale.SetShadow(null, Vector2.zero, enabled: false);
+                scale.SetPressDisplacement(false);
             }
             else
             {
-                scale.SetBaseColors(normal, border);
-                if (variant != KaplaoButtonVariant.Ghost && variant != KaplaoButtonVariant.Icon)
-                {
-                    KaplaoUiButtonRipple ripple = button.GetComponent<KaplaoUiButtonRipple>();
-                    if (ripple == null)
-                        button.gameObject.AddComponent<KaplaoUiButtonRipple>();
-                }
+                scale.SetScale(1.02f, 0.97f);
+                scale.SetButtonColors(normal, hover, press, border);
+                scale.SetShadow(hardShadow, new Vector2(4f, -4f), enabled: hasShadow);
+                scale.SetPressDisplacement(true);
+                if (label != null)
+                    scale.SetManagedLabel(label, theme.GetButtonTextColor(variant, true));
             }
 
             KaplaoUiStyledElement marker = button.GetComponent<KaplaoUiStyledElement>() ?? button.gameObject.AddComponent<KaplaoUiStyledElement>();
             marker.ElementType = StyledElementType.Button;
             marker.ButtonVariant = variant;
-            marker.Radius = 10;
+            marker.Radius = radius;
+            marker.WithShadow = hasShadow;
+            marker.WithHeaderGlow = false;
         }
 
         public static void StyleInputField(TMP_InputField input, bool forceReplaceSprite = true)
@@ -359,22 +375,31 @@ namespace KaplaoGames.UI.Theme
                 return;
 
             KaplaoUiTheme theme = KaplaoUiTheme.Instance;
+            bool isMultiLine = input.lineType != TMP_InputField.LineType.SingleLine;
+            int radius = isMultiLine ? 0 : 2;
+            Color bgSurface = isMultiLine
+                ? new Color32(0x18, 0x18, 0x1D, 0xFF)
+                : theme.InputSurface;
 
-            Image bg = input.targetGraphic as Image ?? input.GetComponent<Image>();
+            Image bg = input.GetComponent<Image>();
+            if (bg == null)
+                bg = input.targetGraphic as Image;
             if (bg != null)
             {
+                input.targetGraphic = bg;
                 if (CanSafelyReplaceSprite(bg, forceReplaceSprite))
                 {
-                    bg.sprite = KaplaoUiSprites.RoundedRect(10);
+                    bg.sprite = KaplaoUiSprites.Rect(radius);
                     bg.type = Image.Type.Sliced;
-                    bg.pixelsPerUnitMultiplier = 14f / 10f;
+                    bg.pixelsPerUnitMultiplier = 1f;
                 }
-                bg.color = theme.InputSurface;
+                bg.color = bgSurface;
             }
 
+            input.transition = Selectable.Transition.None;
             ColorBlock colors = input.colors;
             colors.colorMultiplier = 1f;
-            colors.fadeDuration = 0.1f;
+            colors.fadeDuration = 0.08f;
             colors.normalColor = Color.white;
             colors.highlightedColor = Color.white;
             colors.pressedColor = Color.white;
@@ -382,13 +407,25 @@ namespace KaplaoGames.UI.Theme
             colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
             input.colors = colors;
 
-            Image border = EnsureChildBorder(input.transform, 10, 2, theme.InputBorder);
+            Color borderIdle = isMultiLine ? KaplaoUiTheme.TokenInkDivider : theme.InputBorder;
+            Image border = EnsureChildBorder(input.transform, radius, 2, borderIdle);
 
             KaplaoUiInputFocusEffect focus = input.GetComponent<KaplaoUiInputFocusEffect>();
-            if (focus == null)
-                focus = input.gameObject.AddComponent<KaplaoUiInputFocusEffect>();
-            if (border != null)
-                focus.SetBorderGraphic(border);
+            if (isMultiLine)
+            {
+                if (focus != null)
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(focus);
+                    else UnityEngine.Object.DestroyImmediate(focus);
+                }
+            }
+            else
+            {
+                if (focus == null)
+                    focus = input.gameObject.AddComponent<KaplaoUiInputFocusEffect>();
+                if (border != null)
+                    focus.SetBorderGraphic(border);
+            }
 
             if (input.textViewport != null)
             {
@@ -411,7 +448,7 @@ namespace KaplaoGames.UI.Theme
 
             KaplaoUiStyledElement marker = input.GetComponent<KaplaoUiStyledElement>() ?? input.gameObject.AddComponent<KaplaoUiStyledElement>();
             marker.ElementType = StyledElementType.InputField;
-            marker.Radius = 10;
+            marker.Radius = radius;
         }
 
         public static void StyleDropdown(TMP_Dropdown dropdown, bool forceReplaceSprite = true)
@@ -420,29 +457,70 @@ namespace KaplaoGames.UI.Theme
                 return;
 
             KaplaoUiTheme theme = KaplaoUiTheme.Instance;
+            dropdown.transition = Selectable.Transition.None;
+            ColorBlock dColors = dropdown.colors;
+            dColors.colorMultiplier = 1f;
+            dColors.normalColor = Color.white;
+            dColors.highlightedColor = Color.white;
+            dColors.pressedColor = Color.white;
+            dColors.selectedColor = Color.white;
+            dColors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+            dropdown.colors = dColors;
 
-            Image bg = dropdown.targetGraphic as Image ?? dropdown.GetComponent<Image>();
+            Image bg = dropdown.GetComponent<Image>() ?? dropdown.targetGraphic as Image;
             if (bg != null)
             {
+                dropdown.targetGraphic = bg;
                 if (CanSafelyReplaceSprite(bg, forceReplaceSprite))
                 {
-                    bg.sprite = KaplaoUiSprites.RoundedRect(10);
+                    bg.sprite = KaplaoUiSprites.Rect(2);
                     bg.type = Image.Type.Sliced;
-                    bg.pixelsPerUnitMultiplier = 14f / 10f;
+                    bg.pixelsPerUnitMultiplier = 1f;
                 }
-                bg.color = theme.SurfaceCard;
+                bg.color = KaplaoUiTheme.TokenSurfaceRaised;
             }
 
-            EnsureChildBorder(dropdown.transform, 10, 2, theme.BorderSubtle);
+            EnsureChildBorder(dropdown.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
+
+            if (dropdown.captionText != null)
+            {
+                dropdown.captionText.color = KaplaoUiTheme.TokenTextPrimary;
+                dropdown.captionText.raycastTarget = false;
+                RectTransform capRt = dropdown.captionText.rectTransform;
+                if (capRt != null && capRt.anchorMin.x < capRt.anchorMax.x)
+                {
+                    if (capRt.offsetMin.x < 10f) capRt.offsetMin = new Vector2(10f, capRt.offsetMin.y);
+                    if (capRt.offsetMax.x > -28f) capRt.offsetMax = new Vector2(-28f, capRt.offsetMax.y);
+                }
+            }
 
             Transform arrowTrans = dropdown.transform.Find("Arrow");
+            if (arrowTrans == null)
+            {
+                GameObject arrowGo = new GameObject("Arrow", typeof(RectTransform), typeof(Image));
+                arrowGo.transform.SetParent(dropdown.transform, false);
+                arrowTrans = arrowGo.transform;
+            }
             if (arrowTrans != null)
             {
+                RectTransform arrowRt = arrowTrans as RectTransform;
+                if (arrowRt != null)
+                {
+                    arrowRt.anchorMin = new Vector2(1f, 0.5f);
+                    arrowRt.anchorMax = new Vector2(1f, 0.5f);
+                    arrowRt.pivot = new Vector2(0.5f, 0.5f);
+                    arrowRt.anchoredPosition = new Vector2(-14f, 0f);
+                    arrowRt.sizeDelta = new Vector2(14f, 14f);
+                }
+
                 Image arrow = arrowTrans.GetComponent<Image>();
                 if (arrow != null)
                 {
                     arrow.sprite = KaplaoUiSprites.ChevronDown();
-                    arrow.color = theme.TextSecondary;
+                    arrow.type = Image.Type.Simple;
+                    arrow.preserveAspect = true;
+                    arrow.color = KaplaoUiTheme.TokenTextPrimary;
+                    arrow.raycastTarget = false;
                 }
             }
 
@@ -452,21 +530,25 @@ namespace KaplaoGames.UI.Theme
                 Image templateBg = templateRect.GetComponent<Image>();
                 if (templateBg != null)
                 {
-                    templateBg.sprite = KaplaoUiSprites.RoundedRect(12);
+                    templateBg.sprite = KaplaoUiSprites.Rect(2);
                     templateBg.type = Image.Type.Sliced;
-                    templateBg.pixelsPerUnitMultiplier = 14f / 12f;
-                    templateBg.color = theme.SurfacePrimary;
+                    templateBg.pixelsPerUnitMultiplier = 1f;
+                    templateBg.color = KaplaoUiTheme.TokenSurfacePanel;
                 }
 
-                EnsureChildBorder(templateRect, 12, 2, theme.BorderSubtle);
-                EnsureChildShadow(templateRect, 16, 12, theme.SoftShadowColor);
+                EnsureChildBorder(templateRect, 2, 2, KaplaoUiTheme.TokenInkBorder);
+                DestroyChildIfExists(templateRect, "UI_Shadow");
+                EnsureHardShadow(templateRect.gameObject, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
 
                 Transform viewport = templateRect.Find("Viewport");
                 if (viewport != null)
                 {
                     Mask oldMask = viewport.GetComponent<Mask>();
                     if (oldMask != null)
-                        UnityEngine.Object.DestroyImmediate(oldMask);
+                    {
+                        if (Application.isPlaying) UnityEngine.Object.Destroy(oldMask);
+                        else UnityEngine.Object.DestroyImmediate(oldMask);
+                    }
 
                     Image vpImg = viewport.GetComponent<Image>();
                     if (vpImg != null)
@@ -478,20 +560,61 @@ namespace KaplaoGames.UI.Theme
                     RectMask2D rectMask = viewport.GetComponent<RectMask2D>();
                     if (rectMask == null)
                         viewport.gameObject.AddComponent<RectMask2D>();
+
+                    Transform item = viewport.Find("Content/Item");
+                    if (item != null)
+                    {
+                        Toggle itemToggle = item.GetComponent<Toggle>();
+                        if (itemToggle != null)
+                        {
+                            itemToggle.transition = Selectable.Transition.ColorTint;
+                            ColorBlock iColors = itemToggle.colors;
+                            iColors.colorMultiplier = 1f;
+                            iColors.normalColor = Color.white;
+                            iColors.highlightedColor = new Color(1.25f, 1.25f, 1.3f, 1f);
+                            iColors.pressedColor = new Color(0.85f, 0.85f, 0.9f, 1f);
+                            iColors.selectedColor = Color.white;
+                            itemToggle.colors = iColors;
+                        }
+
+                        Image itemBg = item.Find("Item Background")?.GetComponent<Image>();
+                        if (itemBg != null)
+                        {
+                            itemBg.sprite = KaplaoUiSprites.Rect(0);
+                            itemBg.type = Image.Type.Sliced;
+                            itemBg.color = KaplaoUiTheme.TokenSurfaceRaised;
+                        }
+
+                        Image itemCheck = item.Find("Item Checkmark")?.GetComponent<Image>();
+                        if (itemCheck != null)
+                        {
+                            itemCheck.sprite = KaplaoUiSprites.Checkmark();
+                            itemCheck.type = Image.Type.Simple;
+                            itemCheck.preserveAspect = true;
+                            itemCheck.color = KaplaoUiTheme.TokenAccentPrimary;
+                        }
+
+                        TextMeshProUGUI itemLabel = item.Find("Item Label")?.GetComponent<TextMeshProUGUI>()
+                            ?? dropdown.itemText as TextMeshProUGUI;
+                        if (itemLabel != null)
+                        {
+                            itemLabel.color = KaplaoUiTheme.TokenTextPrimary;
+                            if (dropdown.captionText != null && dropdown.captionText.font != null)
+                                itemLabel.font = dropdown.captionText.font;
+                        }
+                    }
                 }
             }
 
             KaplaoUiStyledElement marker = dropdown.GetComponent<KaplaoUiStyledElement>() ?? dropdown.gameObject.AddComponent<KaplaoUiStyledElement>();
             marker.ElementType = StyledElementType.Dropdown;
-            marker.Radius = 10;
+            marker.Radius = 2;
         }
 
-        public static void StyleSlider(Slider slider)
+        public static void StyleSlider(Slider slider, Color? fillColorOverride = null)
         {
             if (slider == null)
                 return;
-
-            KaplaoUiTheme theme = KaplaoUiTheme.Instance;
 
             Transform bg = slider.transform.Find("Background");
             if (bg != null)
@@ -503,16 +626,17 @@ namespace KaplaoGames.UI.Theme
                     bgRt.anchorMax = new Vector2(1f, 0.5f);
                     bgRt.pivot = new Vector2(0.5f, 0.5f);
                     bgRt.anchoredPosition = Vector2.zero;
-                    bgRt.sizeDelta = new Vector2(0f, 8f);
+                    bgRt.sizeDelta = new Vector2(0f, 10f);
                 }
 
                 Image bgImg = bg.GetComponent<Image>();
                 if (bgImg != null)
                 {
-                    bgImg.sprite = KaplaoUiSprites.Pill();
+                    bgImg.sprite = KaplaoUiSprites.Rect(0);
                     bgImg.type = Image.Type.Sliced;
-                    bgImg.color = new Color(0x1E / 255f, 0x29 / 255f, 0x3B / 255f, 0.95f);
+                    bgImg.color = KaplaoUiTheme.TokenAccentSecondary;
                 }
+                EnsureChildBorder(bg, 0, 2, KaplaoUiTheme.TokenInkBorder);
             }
 
             Transform fillArea = slider.transform.Find("Fill Area");
@@ -525,7 +649,7 @@ namespace KaplaoGames.UI.Theme
                     faRt.anchorMax = new Vector2(1f, 0.5f);
                     faRt.pivot = new Vector2(0.5f, 0.5f);
                     faRt.anchoredPosition = Vector2.zero;
-                    faRt.sizeDelta = new Vector2(-12f, 8f);
+                    faRt.sizeDelta = new Vector2(-12f, 10f);
                 }
             }
 
@@ -544,9 +668,25 @@ namespace KaplaoGames.UI.Theme
                 Image fillImg = fill.GetComponent<Image>();
                 if (fillImg != null)
                 {
-                    fillImg.sprite = KaplaoUiSprites.Pill();
+                    fillImg.sprite = KaplaoUiSprites.Rect(0);
                     fillImg.type = Image.Type.Sliced;
-                    fillImg.color = theme.AccentCyan;
+                    if (fillColorOverride.HasValue)
+                    {
+                        fillImg.color = fillColorOverride.Value;
+                    }
+                    else
+                    {
+                        string lowerName = slider.name.ToLowerInvariant();
+                        string parentName = slider.transform.parent != null ? slider.transform.parent.name.ToLowerInvariant() : string.Empty;
+                        if (parentName.StartsWith("rrow") || lowerName == "r" || lowerName == "rslider" || lowerName.Contains("red"))
+                            fillImg.color = KaplaoUiTheme.TokenAccentDanger;
+                        else if (parentName.StartsWith("grow") || lowerName == "g" || lowerName == "gslider" || lowerName.Contains("green"))
+                            fillImg.color = KaplaoUiTheme.TokenAccentSuccess;
+                        else if (parentName.StartsWith("brow") || lowerName == "b" || lowerName == "bslider" || lowerName.Contains("blue"))
+                            fillImg.color = new Color32(0x3B, 0x82, 0xF6, 0xFF);
+                        else
+                            fillImg.color = KaplaoUiTheme.TokenAccentPrimary;
+                    }
                 }
             }
 
@@ -560,7 +700,7 @@ namespace KaplaoGames.UI.Theme
                     haRt.anchorMax = new Vector2(1f, 0.5f);
                     haRt.pivot = new Vector2(0.5f, 0.5f);
                     haRt.anchoredPosition = Vector2.zero;
-                    haRt.sizeDelta = new Vector2(-12f, 20f);
+                    haRt.sizeDelta = new Vector2(-12f, 22f);
                 }
             }
 
@@ -574,21 +714,31 @@ namespace KaplaoGames.UI.Theme
                     hRt.anchorMax = new Vector2(0.5f, 0.5f);
                     hRt.pivot = new Vector2(0.5f, 0.5f);
                     hRt.anchoredPosition = new Vector2(hRt.anchoredPosition.x, 0f);
-                    hRt.sizeDelta = new Vector2(20f, 20f);
+                    hRt.sizeDelta = new Vector2(18f, 20f);
                 }
 
                 Image handleImg = handle.GetComponent<Image>();
                 if (handleImg != null)
                 {
-                    handleImg.sprite = KaplaoUiSprites.Circle();
-                    handleImg.type = Image.Type.Simple;
-                    handleImg.preserveAspect = true;
-                    handleImg.color = Color.white;
+                    handleImg.sprite = KaplaoUiSprites.Rect(2);
+                    handleImg.type = Image.Type.Sliced;
+                    handleImg.preserveAspect = false;
+                    handleImg.color = KaplaoUiTheme.TokenTextPrimary;
                 }
+
+                EnsureChildBorder(handle, 2, 2, KaplaoUiTheme.TokenInkBorder);
+                EnsureHardShadow(handle.gameObject, new Vector2(2f, -2f), KaplaoUiTheme.TokenInkBorder);
 
                 UiButtonLeanScale scale = handle.GetComponent<UiButtonLeanScale>();
                 if (scale == null)
-                    handle.gameObject.AddComponent<UiButtonLeanScale>();
+                    scale = handle.gameObject.AddComponent<UiButtonLeanScale>();
+                scale.SetButtonColors(
+                    KaplaoUiTheme.TokenTextPrimary,
+                    KaplaoUiTheme.TokenAccentPrimary,
+                    KaplaoUiTheme.TokenAccentPrimaryHover,
+                    KaplaoUiTheme.TokenInkBorder);
+                scale.SetScale(1.04f, 0.96f);
+                scale.SetPressDisplacement(false);
             }
 
             KaplaoUiStyledElement marker = slider.GetComponent<KaplaoUiStyledElement>() ?? slider.gameObject.AddComponent<KaplaoUiStyledElement>();
@@ -600,7 +750,6 @@ namespace KaplaoGames.UI.Theme
             if (toggle == null)
                 return;
 
-            // Never style character skin previews as switch
             if (toggle.name.StartsWith("SkinToggle", StringComparison.OrdinalIgnoreCase) ||
                 toggle.name.StartsWith("SkinRandom", StringComparison.OrdinalIgnoreCase))
             {
@@ -629,11 +778,14 @@ namespace KaplaoGames.UI.Theme
             {
                 bgImg.sprite = KaplaoUiSprites.SwitchTrack();
                 bgImg.type = Image.Type.Sliced;
-                bgImg.pixelsPerUnitMultiplier = 2f;
+                bgImg.pixelsPerUnitMultiplier = 1f;
                 bgImg.color = toggle.isOn
-                    ? new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 1f)
-                    : new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 1f);
+                    ? KaplaoUiTheme.TokenAccentSuccess
+                    : KaplaoUiTheme.TokenBgVoid;
             }
+
+            Color offBorder = new Color32(0x52, 0x52, 0x5E, 0xFF);
+            Image borderImg = EnsureChildBorder(bg, 2, 2, toggle.isOn ? KaplaoUiTheme.TokenInkBorder : offBorder);
 
             Transform checkmark = bg.Find("Checkmark");
             if (checkmark != null)
@@ -641,18 +793,19 @@ namespace KaplaoGames.UI.Theme
                 Image checkImg = checkmark.GetComponent<Image>();
                 if (checkImg != null)
                 {
-                    checkImg.sprite = KaplaoUiSprites.Circle();
-                    checkImg.type = Image.Type.Simple;
-                    checkImg.preserveAspect = true;
-                    checkImg.color = Color.white;
+                    checkImg.sprite = KaplaoUiSprites.Rect(0);
+                    checkImg.type = Image.Type.Sliced;
+                    checkImg.preserveAspect = false;
+                    checkImg.color = toggle.isOn ? KaplaoUiTheme.TokenTextOnAccent : KaplaoUiTheme.TokenTextMuted;
                     checkImg.raycastTarget = false;
                 }
 
                 Shadow shadow = checkmark.GetComponent<Shadow>();
-                if (shadow == null)
-                    shadow = checkmark.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
-                shadow.effectDistance = new Vector2(0f, -1f);
+                if (shadow != null)
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(shadow);
+                    else UnityEngine.Object.DestroyImmediate(shadow);
+                }
 
                 RectTransform checkRect = checkmark as RectTransform;
                 if (checkRect != null)
@@ -660,13 +813,13 @@ namespace KaplaoGames.UI.Theme
                     checkRect.anchorMin = new Vector2(0.5f, 0.5f);
                     checkRect.anchorMax = new Vector2(0.5f, 0.5f);
                     checkRect.pivot = new Vector2(0.5f, 0.5f);
-                    checkRect.sizeDelta = new Vector2(18f, 18f);
+                    checkRect.sizeDelta = new Vector2(14f, 14f);
 
                     KaplaoUiToggleAnimator anim = toggle.GetComponent<KaplaoUiToggleAnimator>();
                     if (anim == null)
                         anim = toggle.gameObject.AddComponent<KaplaoUiToggleAnimator>();
 
-                    anim.Configure(checkRect, bgImg, -11f, 11f);
+                    anim.Configure(checkRect, bgImg, -11f, 11f, borderImg, checkImg);
                 }
             }
 
@@ -681,11 +834,11 @@ namespace KaplaoGames.UI.Theme
                     {
                         labelRect.offsetMin = new Vector2(54f, labelRect.offsetMin.y);
                     }
-                    label.color = Color.white;
+                    label.color = KaplaoUiTheme.TokenTextPrimary;
                     label.alignment = TextAlignmentOptions.MidlineLeft;
                     label.enableAutoSizing = true;
                     label.fontSizeMin = 12f;
-                    label.fontSizeMax = 18f;
+                    label.fontSizeMax = 16f;
                 }
             }
 
@@ -693,12 +846,17 @@ namespace KaplaoGames.UI.Theme
             marker.ElementType = StyledElementType.ToggleSwitch;
         }
 
+        /// <summary>
+        /// Raised row (#242429 idle, #303038 hover) with crisp 2px outer ink border so rows pop from #1A1A1E panels.
+        /// </summary>
         public static void StyleCardRow(GameObject row, bool forceReplaceSprite = true)
         {
             if (row == null)
                 return;
 
-            KaplaoUiTheme theme = KaplaoUiTheme.Instance;
+            Color idleBg = KaplaoUiTheme.TokenSurfaceRaised;
+            Color hoverBg = new Color32(0x30, 0x30, 0x38, 0xFF);
+            Color pressBg = new Color32(0x1E, 0x1E, 0x24, 0xFF);
 
             Image img = row.GetComponent<Image>();
             if (img == null)
@@ -706,23 +864,68 @@ namespace KaplaoGames.UI.Theme
 
             if (CanSafelyReplaceSprite(img, forceReplaceSprite))
             {
-                img.sprite = KaplaoUiSprites.RoundedRect(12);
+                img.sprite = KaplaoUiSprites.Rect(2);
                 img.type = Image.Type.Sliced;
-                img.pixelsPerUnitMultiplier = 14f / 12f;
+                img.pixelsPerUnitMultiplier = 1f;
             }
-            img.color = theme.SurfaceCard;
+            img.color = idleBg;
 
-            EnsureChildBorder(row.transform, 12, 2, theme.BorderSubtle);
+            EnsureChildBorder(row.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
+            DestroyChildIfExists(row.transform, "UI_Shadow");
+            DestroyChildIfExists(row.transform, "UI_Divider");
+            RemoveHardShadow(row);
 
             UiButtonLeanScale scale = row.GetComponent<UiButtonLeanScale>();
             if (scale == null)
                 scale = row.AddComponent<UiButtonLeanScale>();
-            scale.SetBaseColors(theme.SurfaceCard, theme.BorderSubtle);
-            scale.SetScale(1.02f, 0.985f);
+            scale.SetButtonColors(idleBg, hoverBg, pressBg, KaplaoUiTheme.TokenInkBorder);
+            scale.SetScale(1.01f, 0.99f);
+            scale.SetPressDisplacement(false);
+            scale.SetShadow(null, Vector2.zero, enabled: false);
 
             KaplaoUiStyledElement marker = row.GetComponent<KaplaoUiStyledElement>() ?? row.AddComponent<KaplaoUiStyledElement>();
             marker.ElementType = StyledElementType.Card;
-            marker.Radius = 12;
+            marker.Radius = 2;
+            marker.WithShadow = false;
+            marker.WithHeaderGlow = false;
+        }
+
+        public static Image EnsureRowDivider(Transform rowTransform, Color? colorOpt = null)
+        {
+            if (rowTransform == null)
+                return null;
+
+            Color divColor = colorOpt ?? KaplaoUiTheme.TokenInkDivider;
+            Transform existing = rowTransform.Find("UI_Divider");
+            GameObject divObj;
+            if (existing != null)
+            {
+                divObj = existing.gameObject;
+            }
+            else
+            {
+                divObj = new GameObject("UI_Divider", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+                divObj.transform.SetParent(rowTransform, false);
+            }
+
+            RectTransform rect = divObj.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = new Vector2(0f, 2f);
+
+            Image divImg = divObj.GetComponent<Image>();
+            divImg.sprite = KaplaoUiSprites.Rect(0);
+            divImg.type = Image.Type.Sliced;
+            divImg.color = divColor;
+            divImg.raycastTarget = false;
+
+            LayoutElement layout = divObj.GetComponent<LayoutElement>();
+            if (layout != null)
+                layout.ignoreLayout = true;
+
+            return divImg;
         }
 
         public static void StyleScrollView(ScrollRect scrollRect)
@@ -732,12 +935,44 @@ namespace KaplaoGames.UI.Theme
 
             scrollRect.scrollSensitivity = 14f;
 
+            // Remove any legacy Mask on the ScrollRect GO itself (replaces solid-black or grey UISprite masks)
+            Mask rootMask = scrollRect.GetComponent<Mask>();
+            if (rootMask != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(rootMask);
+                else UnityEngine.Object.DestroyImmediate(rootMask);
+            }
+
+            bool isDropdownTemplate = scrollRect.gameObject.name == "Template" || scrollRect.GetComponentInParent<TMP_Dropdown>(true) != null;
+            if (!isDropdownTemplate)
+            {
+                Image scrollBg = scrollRect.GetComponent<Image>();
+                if (scrollBg != null)
+                {
+                    scrollBg.sprite = KaplaoUiSprites.Rect(0);
+                    scrollBg.type = Image.Type.Sliced;
+                    scrollBg.pixelsPerUnitMultiplier = 1f;
+                    scrollBg.color = KaplaoUiTheme.TokenBgVoid;
+                    scrollBg.raycastTarget = true;
+                }
+
+                // Ensure clipping works even on single-object ScrollRects without Viewport child
+                if (scrollRect.viewport == null || scrollRect.viewport == scrollRect.GetComponent<RectTransform>())
+                {
+                    if (scrollRect.GetComponent<RectMask2D>() == null)
+                        scrollRect.gameObject.AddComponent<RectMask2D>();
+                }
+            }
+
             Transform viewport = scrollRect.viewport != null ? scrollRect.viewport.transform : scrollRect.transform.Find("Viewport");
-            if (viewport != null)
+            if (viewport != null && viewport != scrollRect.transform)
             {
                 Mask oldMask = viewport.GetComponent<Mask>();
                 if (oldMask != null)
-                    UnityEngine.Object.DestroyImmediate(oldMask);
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(oldMask);
+                    else UnityEngine.Object.DestroyImmediate(oldMask);
+                }
 
                 Image vpImg = viewport.GetComponent<Image>();
                 if (vpImg != null)
@@ -757,9 +992,9 @@ namespace KaplaoGames.UI.Theme
                 Image barBg = bar.GetComponent<Image>();
                 if (barBg != null)
                 {
-                    barBg.sprite = KaplaoUiSprites.Pill();
+                    barBg.sprite = KaplaoUiSprites.Rect(0);
                     barBg.type = Image.Type.Sliced;
-                    barBg.color = new Color(0x0A / 255f, 0x0F / 255f, 0x1C / 255f, 0.6f);
+                    barBg.color = KaplaoUiTheme.TokenBgVoid;
                 }
 
                 if (bar.handleRect != null)
@@ -767,9 +1002,9 @@ namespace KaplaoGames.UI.Theme
                     Image handleImg = bar.handleRect.GetComponent<Image>();
                     if (handleImg != null)
                     {
-                        handleImg.sprite = KaplaoUiSprites.Pill();
+                        handleImg.sprite = KaplaoUiSprites.Rect(0);
                         handleImg.type = Image.Type.Sliced;
-                        handleImg.color = new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 0.85f);
+                        handleImg.color = KaplaoUiTheme.TokenInkDivider;
                     }
                 }
             }
@@ -825,7 +1060,7 @@ namespace KaplaoGames.UI.Theme
                 name.Equals("closexbutton", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("xbutton", StringComparison.OrdinalIgnoreCase))
             {
-                return KaplaoButtonVariant.Ghost;
+                return KaplaoButtonVariant.Secondary;
             }
 
             if (name.Equals("closebutton", StringComparison.OrdinalIgnoreCase) ||
@@ -859,10 +1094,11 @@ namespace KaplaoGames.UI.Theme
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
 
+            int clampedRadius = Mathf.Clamp(radius, 0, 4);
             Image borderImg = borderObj.GetComponent<Image>();
-            borderImg.sprite = KaplaoUiSprites.RoundedBorder(radius, thickness);
+            borderImg.sprite = KaplaoUiSprites.RectBorder(clampedRadius, thickness);
             borderImg.type = Image.Type.Sliced;
-            borderImg.pixelsPerUnitMultiplier = 14f / Mathf.Max(4f, radius);
+            borderImg.pixelsPerUnitMultiplier = 1f;
             borderImg.raycastTarget = false;
             borderImg.color = color;
 
@@ -873,88 +1109,64 @@ namespace KaplaoGames.UI.Theme
             return borderImg;
         }
 
-        public static Image EnsureChildTopGlow(Transform parent, int radius = 16)
+        public static Shadow EnsureHardShadow(GameObject target, Vector2 distance, Color color)
         {
-            Transform existing = parent.Find("UI_TopGlow");
-            GameObject glowObj;
-            if (existing != null)
-            {
-                glowObj = existing.gameObject;
-            }
-            else
-            {
-                glowObj = new GameObject("UI_TopGlow", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                glowObj.transform.SetParent(parent, false);
-            }
+            if (target == null)
+                return null;
 
-            RectTransform rect = glowObj.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
+            Shadow shadow = target.GetComponent<Shadow>();
+            if (shadow == null)
+                shadow = target.AddComponent<Shadow>();
 
-            Image glowImg = glowObj.GetComponent<Image>();
-            glowImg.sprite = KaplaoUiSprites.TopGradientOverlay();
-            glowImg.type = Image.Type.Sliced;
-            glowImg.pixelsPerUnitMultiplier = 14f / Mathf.Max(4f, radius);
-            glowImg.raycastTarget = false;
-            glowImg.color = new Color(1f, 1f, 1f, 0.055f);
-
-            LayoutElement layout = glowObj.GetComponent<LayoutElement>();
-            if (layout != null)
-                layout.ignoreLayout = true;
-
-            return glowImg;
+            shadow.effectColor = color;
+            shadow.effectDistance = distance;
+            shadow.useGraphicAlpha = true;
+            shadow.enabled = true;
+            return shadow;
         }
 
-        public static Image EnsureChildShadow(Transform parent, int radius = 16, int spread = 28, Color? colorOpt = null)
+        public static void RemoveHardShadow(GameObject target)
         {
-            Color color = colorOpt ?? KaplaoUiTheme.Instance.SoftShadowColor;
-            Transform existing = parent.Find("UI_Shadow");
-            GameObject shadowObj;
-            if (existing != null)
+            if (target == null)
+                return;
+
+            Shadow shadow = target.GetComponent<Shadow>();
+            if (shadow != null)
             {
-                shadowObj = existing.gameObject;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(shadow);
+                else UnityEngine.Object.DestroyImmediate(shadow);
             }
-            else
-            {
-                shadowObj = new GameObject("UI_Shadow", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                shadowObj.transform.SetParent(parent, false);
-                shadowObj.transform.SetAsFirstSibling();
-            }
-
-            int pad = 36;
-            RectTransform rect = shadowObj.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(-pad, -40f);
-            rect.offsetMax = new Vector2(pad, 32f);
-
-            Image shadowImg = shadowObj.GetComponent<Image>();
-            shadowImg.sprite = KaplaoUiSprites.SoftShadow(16, 28);
-            shadowImg.type = Image.Type.Sliced;
-            shadowImg.raycastTarget = false;
-            shadowImg.color = color;
-
-            LayoutElement layout = shadowObj.GetComponent<LayoutElement>();
-            if (layout != null)
-                layout.ignoreLayout = true;
-
-            return shadowImg;
         }
 
-        public static Image EnsureChildButtonGlow(Transform button, int radius = 10)
+        public static Image EnsureChildTopGlow(Transform parent, int radius = 4)
         {
-            if (button != null)
-            {
-                Transform old = button.Find("UI_BtnGlow");
-                if (old != null)
-                {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(old.gameObject);
-                    else UnityEngine.Object.DestroyImmediate(old.gameObject);
-                }
-            }
+            DestroyChildIfExists(parent, "UI_TopGlow");
             return null;
+        }
+
+        public static Image EnsureChildShadow(Transform parent, int radius = 4, int spread = 0, Color? colorOpt = null)
+        {
+            DestroyChildIfExists(parent, "UI_Shadow");
+            if (parent != null)
+                EnsureHardShadow(parent.gameObject, new Vector2(8f, -8f), colorOpt ?? KaplaoUiTheme.TokenInkBorder);
+            return null;
+        }
+
+        public static Image EnsureChildButtonGlow(Transform button, int radius = 2)
+        {
+            DestroyChildIfExists(button, "UI_BtnGlow");
+            return null;
+        }
+
+        public static void DestroyChildIfExists(Transform parent, string childName)
+        {
+            if (parent == null) return;
+            Transform child = parent.Find(childName);
+            if (child != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(child.gameObject);
+                else UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
         }
 
         public static void StyleHierarchy(Transform root, bool forceReplaceSprites = true)

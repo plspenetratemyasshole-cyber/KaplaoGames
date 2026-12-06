@@ -54,7 +54,7 @@ if (Test-Path $EnvLocal) {
     }
 } else {
     Write-Host ""
-    Write-Host ".env.local not found — set secrets manually:" -ForegroundColor Yellow
+    Write-Host ".env.local not found - set secrets manually:" -ForegroundColor Yellow
     Write-Host @"
   supabase secrets set GAME_SERVER_SECRET=...
   supabase secrets set TIMEWEB_S3_ENDPOINT=https://s3.twcstorage.ru

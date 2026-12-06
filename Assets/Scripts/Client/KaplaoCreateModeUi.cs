@@ -111,6 +111,7 @@ namespace KaplaoGames.Client
         readonly HashSet<int> groupsOnAllTilesBuffer = new();
         readonly List<Button> groupChipButtons = new();
         float nextGroupGridRefreshTime;
+        GameObject cursorCoordinatesBgObject;
 
         void Awake()
         {
@@ -196,32 +197,45 @@ namespace KaplaoGames.Client
             if (cursorCoordinatesLabel != null)
             {
                 cursorCoordinatesLabel.raycastTarget = false;
-                Transform existingBg = cursorCoordinatesLabel.transform.Find("CoordsPillBg");
-                GameObject pillGo;
-                if (existingBg != null)
+                cursorCoordinatesLabel.color = KaplaoUiTheme.TokenTextPrimary;
+
+                // Remove any legacy child background that would render ON TOP of the TMP text in uGUI.
+                Transform legacyChild = cursorCoordinatesLabel.transform.Find("CoordsPillBg");
+                if (legacyChild != null)
+                    Destroy(legacyChild.gameObject);
+
+                Transform parent = cursorCoordinatesLabel.transform.parent;
+                if (parent != null)
                 {
-                    pillGo = existingBg.gameObject;
+                    Transform existingBg = parent.Find("CursorCoordinatesBg");
+                    GameObject bgGo = existingBg != null
+                        ? existingBg.gameObject
+                        : new GameObject("CursorCoordinatesBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+
+                    if (existingBg == null)
+                        bgGo.transform.SetParent(parent, false);
+
+                    int labelIndex = cursorCoordinatesLabel.transform.GetSiblingIndex();
+                    if (bgGo.transform.GetSiblingIndex() > labelIndex)
+                        bgGo.transform.SetSiblingIndex(labelIndex);
+
+                    RectTransform labelRt = cursorCoordinatesLabel.rectTransform;
+                    RectTransform bgRt = bgGo.GetComponent<RectTransform>();
+                    bgRt.anchorMin = labelRt.anchorMin;
+                    bgRt.anchorMax = labelRt.anchorMax;
+                    bgRt.pivot = labelRt.pivot;
+                    bgRt.anchoredPosition = labelRt.anchoredPosition;
+                    bgRt.sizeDelta = labelRt.sizeDelta + new Vector2(16f, 8f);
+
+                    Image bgImg = bgGo.GetComponent<Image>();
+                    bgImg.sprite = KaplaoUiSprites.Rect(2);
+                    bgImg.type = Image.Type.Sliced;
+                    bgImg.color = KaplaoUiTheme.TokenSurfacePanel;
+                    bgImg.raycastTarget = false;
+
+                    KaplaoUiStyler.EnsureChildBorder(bgGo.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
+                    cursorCoordinatesBgObject = bgGo;
                 }
-                else
-                {
-                    pillGo = new GameObject("CoordsPillBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                    pillGo.transform.SetParent(cursorCoordinatesLabel.transform, false);
-                    pillGo.transform.SetAsFirstSibling();
-                }
-
-                RectTransform rt = pillGo.GetComponent<RectTransform>();
-                rt.anchorMin = Vector2.zero;
-                rt.anchorMax = Vector2.one;
-                rt.offsetMin = new Vector2(-8f, -4f);
-                rt.offsetMax = new Vector2(8f, 4f);
-
-                Image pillBg = pillGo.GetComponent<Image>();
-                pillBg.sprite = KaplaoUiSprites.Pill();
-                pillBg.type = Image.Type.Sliced;
-                pillBg.color = new Color(0.05f, 0.08f, 0.15f, 0.85f);
-                pillBg.raycastTarget = false;
-
-                KaplaoUiStyler.EnsureChildBorder(pillGo.transform, 16, 1, new Color(0.22f, 0.74f, 0.97f, 0.40f));
             }
         }
 
@@ -529,10 +543,12 @@ namespace KaplaoGames.Client
             if (KaplaoExecutorEditorUi.BlocksCreateHud)
             {
                 cursorCoordinatesLabel.gameObject.SetActive(false);
+                if (cursorCoordinatesBgObject != null) cursorCoordinatesBgObject.SetActive(false);
                 return;
             }
 
             cursorCoordinatesLabel.gameObject.SetActive(true);
+            if (cursorCoordinatesBgObject != null) cursorCoordinatesBgObject.SetActive(true);
             Vector2 p = client.LocalWorldPosition;
             cursorCoordinatesLabel.text = $"X: {p.x:F2}  Y: {p.y:F2}";
         }
@@ -931,14 +947,17 @@ namespace KaplaoGames.Client
                 bool onAll = groupsOnAllTilesBuffer.Contains(group);
                 TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
                 if (label != null)
+                {
                     label.text = group.ToString();
+                    label.color = onAll ? KaplaoUiTheme.TokenTextOnAccent : KaplaoUiTheme.TokenTextPrimary;
+                }
 
                 Image image = button.targetGraphic as Image;
                 if (image != null)
                 {
                     image.color = onAll
-                        ? new Color(0.22f, 0.55f, 0.9f, 0.95f)
-                        : new Color(0.1f, 0.22f, 0.38f, 0.95f);
+                        ? KaplaoUiTheme.TokenAccentPrimary
+                        : KaplaoUiTheme.TokenAccentSecondary;
                 }
 
                 button.onClick.RemoveAllListeners();
@@ -956,7 +975,10 @@ namespace KaplaoGames.Client
             rect.sizeDelta = new Vector2(56f, 36f);
 
             Image image = buttonObject.GetComponent<Image>();
-            image.color = new Color(0.22f, 0.55f, 0.9f, 0.95f);
+            image.sprite = KaplaoUiSprites.Rect(2);
+            image.type = Image.Type.Sliced;
+            image.color = KaplaoUiTheme.TokenAccentPrimary;
+            KaplaoUiStyler.EnsureChildBorder(buttonObject.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
 
             Button button = buttonObject.GetComponent<Button>();
             button.targetGraphic = image;
@@ -971,8 +993,9 @@ namespace KaplaoGames.Client
 
             TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
             label.alignment = TextAlignmentOptions.Center;
-            label.fontSize = 18f;
-            label.color = Color.white;
+            label.fontSize = 16f;
+            label.fontStyle = FontStyles.Bold;
+            label.color = KaplaoUiTheme.TokenTextOnAccent;
             label.raycastTarget = false;
 
             return button;

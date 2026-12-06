@@ -41,6 +41,7 @@ import {
 import { NicknamePresetStyleEditor } from "./NicknamePresetStyleEditor";
 import { DevChatTab } from "./DevChatTab";
 import { EconomyTab } from "./EconomyTab";
+import { DuelsTab } from "./DuelsTab";
 
 type PlayerRow = {
   id: string;
@@ -3015,6 +3016,11 @@ function AdminPanel() {
               key: "economy",
               label: "💰 Экономика",
               children: <EconomyTab token={token} />,
+            },
+            {
+              key: "duels",
+              label: "⚔️ Дуэли",
+              children: <DuelsTab token={token} />,
             },
           ]}
         />

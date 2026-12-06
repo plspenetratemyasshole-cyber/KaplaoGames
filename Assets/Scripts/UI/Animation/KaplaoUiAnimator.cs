@@ -17,18 +17,19 @@ namespace KaplaoGames.UI.Animation
     }
 
     /// <summary>
-    /// Central UI LeanTween animation engine.
-    /// All tweens strictly use .setIgnoreTimeScale(true) and cancel previous tweens safely.
+    /// Central UI LeanTween animation engine (DESIGN.md Section 8: crisp 0.12s-0.16s feedback, zero stagger spam).
     /// </summary>
     public static class KaplaoUiAnimator
     {
         static readonly Dictionary<int, Vector3> RestPositions = new();
         static readonly Dictionary<int, int> ActiveHideTweenIds = new();
 
-        public static void ShowPanel(GameObject panel, PanelAnimStyle style = PanelAnimStyle.PopScale, float duration = 0.24f)
+        public static void ShowPanel(GameObject panel, PanelAnimStyle style = PanelAnimStyle.PopScale, float duration = 0.14f)
         {
             if (panel == null)
                 return;
+
+            float crispDuration = Mathf.Clamp(duration, 0.10f, 0.16f);
 
             int id = panel.GetInstanceID();
             if (ActiveHideTweenIds.TryGetValue(id, out int hideTweenId))
@@ -65,12 +66,12 @@ namespace KaplaoGames.UI.Animation
                 case PanelAnimStyle.PopScale:
                     if (rect != null)
                     {
-                        rect.localScale = Vector3.one * 0.92f;
-                        LeanTween.scale(rect, Vector3.one, duration)
+                        rect.localScale = Vector3.one * 0.94f;
+                        LeanTween.scale(rect, Vector3.one, crispDuration)
                             .setIgnoreTimeScale(true)
                             .setEase(LeanTweenType.easeOutBack);
                     }
-                    LeanTween.alphaCanvas(group, 1f, duration * 0.8f)
+                    LeanTween.alphaCanvas(group, 1f, crispDuration * 0.75f)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                     break;
@@ -79,12 +80,12 @@ namespace KaplaoGames.UI.Animation
                     if (rect != null)
                     {
                         rect.localScale = Vector3.one;
-                        rect.anchoredPosition3D = restPos + new Vector3(40f, 0f, 0f);
-                        LeanTween.move(rect, restPos, duration)
+                        rect.anchoredPosition3D = restPos + new Vector3(32f, 0f, 0f);
+                        LeanTween.move(rect, restPos, crispDuration)
                             .setIgnoreTimeScale(true)
-                            .setEase(LeanTweenType.easeOutCubic);
+                            .setEase(LeanTweenType.easeOutQuad);
                     }
-                    LeanTween.alphaCanvas(group, 1f, duration * 0.8f)
+                    LeanTween.alphaCanvas(group, 1f, crispDuration * 0.75f)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                     break;
@@ -93,12 +94,12 @@ namespace KaplaoGames.UI.Animation
                     if (rect != null)
                     {
                         rect.localScale = Vector3.one;
-                        rect.anchoredPosition3D = restPos + new Vector3(-40f, 0f, 0f);
-                        LeanTween.move(rect, restPos, duration)
+                        rect.anchoredPosition3D = restPos + new Vector3(-32f, 0f, 0f);
+                        LeanTween.move(rect, restPos, crispDuration)
                             .setIgnoreTimeScale(true)
-                            .setEase(LeanTweenType.easeOutCubic);
+                            .setEase(LeanTweenType.easeOutQuad);
                     }
-                    LeanTween.alphaCanvas(group, 1f, duration * 0.8f)
+                    LeanTween.alphaCanvas(group, 1f, crispDuration * 0.75f)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                     break;
@@ -107,12 +108,12 @@ namespace KaplaoGames.UI.Animation
                     if (rect != null)
                     {
                         rect.localScale = Vector3.one;
-                        rect.anchoredPosition3D = restPos + new Vector3(0f, -28f, 0f);
-                        LeanTween.move(rect, restPos, duration)
+                        rect.anchoredPosition3D = restPos + new Vector3(0f, -24f, 0f);
+                        LeanTween.move(rect, restPos, crispDuration)
                             .setIgnoreTimeScale(true)
-                            .setEase(LeanTweenType.easeOutCubic);
+                            .setEase(LeanTweenType.easeOutQuad);
                     }
-                    LeanTween.alphaCanvas(group, 1f, duration * 0.8f)
+                    LeanTween.alphaCanvas(group, 1f, crispDuration * 0.75f)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                     break;
@@ -121,12 +122,12 @@ namespace KaplaoGames.UI.Animation
                     if (rect != null)
                     {
                         rect.localScale = Vector3.one;
-                        rect.anchoredPosition3D = restPos + new Vector3(0f, 28f, 0f);
-                        LeanTween.move(rect, restPos, duration)
+                        rect.anchoredPosition3D = restPos + new Vector3(0f, 24f, 0f);
+                        LeanTween.move(rect, restPos, crispDuration)
                             .setIgnoreTimeScale(true)
-                            .setEase(LeanTweenType.easeOutCubic);
+                            .setEase(LeanTweenType.easeOutQuad);
                     }
-                    LeanTween.alphaCanvas(group, 1f, duration * 0.8f)
+                    LeanTween.alphaCanvas(group, 1f, crispDuration * 0.75f)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                     break;
@@ -135,14 +136,14 @@ namespace KaplaoGames.UI.Animation
                 default:
                     if (rect != null)
                         rect.localScale = Vector3.one;
-                    LeanTween.alphaCanvas(group, 1f, duration)
+                    LeanTween.alphaCanvas(group, 1f, crispDuration)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                     break;
             }
         }
 
-        public static void HidePanel(GameObject panel, PanelAnimStyle style = PanelAnimStyle.PopScale, float duration = 0.16f, Action onComplete = null)
+        public static void HidePanel(GameObject panel, PanelAnimStyle style = PanelAnimStyle.PopScale, float duration = 0.12f, Action onComplete = null)
         {
             if (panel == null)
             {
@@ -155,6 +156,8 @@ namespace KaplaoGames.UI.Animation
                 onComplete?.Invoke();
                 return;
             }
+
+            float crispDuration = Mathf.Clamp(duration, 0.08f, 0.14f);
 
             int id = panel.GetInstanceID();
             LeanTween.cancel(panel);
@@ -173,12 +176,12 @@ namespace KaplaoGames.UI.Animation
 
             if (rect != null && style == PanelAnimStyle.PopScale)
             {
-                LeanTween.scale(rect, Vector3.one * 0.95f, duration)
+                LeanTween.scale(rect, Vector3.one * 0.96f, crispDuration)
                     .setIgnoreTimeScale(true)
                     .setEase(LeanTweenType.easeInQuad);
             }
 
-            LTDescr alphaTween = LeanTween.alphaCanvas(group, 0f, duration)
+            LTDescr alphaTween = LeanTween.alphaCanvas(group, 0f, crispDuration)
                 .setIgnoreTimeScale(true)
                 .setEase(LeanTweenType.easeInQuad)
                 .setOnComplete(() =>
@@ -199,47 +202,29 @@ namespace KaplaoGames.UI.Animation
                 ActiveHideTweenIds[id] = alphaTween.uniqueId;
         }
 
-        public static void AnimateListStagger(Transform container, float stagger = 0.03f, float duration = 0.22f)
+        /// <summary>
+        /// Per DESIGN.md Section 8: show list rows immediately without stagger delay spam.
+        /// </summary>
+        public static void AnimateListStagger(Transform container, float stagger = 0f, float duration = 0f)
         {
             if (container == null)
                 return;
 
-            int animatedIndex = 0;
             for (int i = 0; i < container.childCount; i++)
             {
                 Transform child = container.GetChild(i);
                 if (child == null || !child.gameObject.activeSelf)
                     continue;
 
-                string name = child.gameObject.name;
-                if (name.IndexOf("Template", StringComparison.OrdinalIgnoreCase) >= 0)
-                    continue;
-
-                CanvasGroup group = child.GetComponent<CanvasGroup>();
-                if (group == null)
-                    group = child.gameObject.AddComponent<CanvasGroup>();
-
-                group.alpha = 0f;
-                child.localScale = Vector3.one * 0.94f;
-
-                float delay = Mathf.Min(animatedIndex, 12) * stagger;
-                animatedIndex++;
-
                 LeanTween.cancel(child.gameObject);
-
-                LeanTween.scale(child.gameObject, Vector3.one, duration)
-                    .setDelay(delay)
-                    .setIgnoreTimeScale(true)
-                    .setEase(LeanTweenType.easeOutCubic);
-
-                LeanTween.alphaCanvas(group, 1f, duration * 0.85f)
-                    .setDelay(delay)
-                    .setIgnoreTimeScale(true)
-                    .setEase(LeanTweenType.easeOutQuad);
+                child.localScale = Vector3.one;
+                CanvasGroup group = child.GetComponent<CanvasGroup>();
+                if (group != null)
+                    group.alpha = 1f;
             }
         }
 
-        public static void Pulse(RectTransform target, float scale = 1.08f, float duration = 0.2f)
+        public static void Pulse(RectTransform target, float scale = 1.04f, float duration = 0.14f)
         {
             if (target == null)
                 return;
@@ -266,12 +251,12 @@ namespace KaplaoGames.UI.Animation
                 ShakeError(rt);
         }
 
-        public static void PopScale(GameObject target, float duration = 0.2f)
+        public static void PopScale(GameObject target, float duration = 0.14f)
         {
             if (target == null) return;
             LeanTween.cancel(target);
-            target.transform.localScale = Vector3.one * 0.85f;
-            LeanTween.scale(target, Vector3.one, duration)
+            target.transform.localScale = Vector3.one * 0.92f;
+            LeanTween.scale(target, Vector3.one, Mathf.Clamp(duration, 0.10f, 0.16f))
                 .setIgnoreTimeScale(true)
                 .setEase(LeanTweenType.easeOutBack);
         }
@@ -284,7 +269,7 @@ namespace KaplaoGames.UI.Animation
             LeanTween.cancel(target.gameObject);
             Vector3 restPos = target.anchoredPosition3D;
             const float shakeAmount = 8f;
-            const float duration = 0.05f;
+            const float duration = 0.04f;
 
             LeanTween.move(target, restPos + new Vector3(-shakeAmount, 0f, 0f), duration)
                 .setIgnoreTimeScale(true)

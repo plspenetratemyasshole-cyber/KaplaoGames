@@ -6,7 +6,7 @@ namespace KaplaoGames.UI.Theme
 {
     /// <summary>
     /// Runtime skin applicator. Attached to Canvas in MainMenu and SampleScene.
-    /// In Awake, re-links 9-slice sprites and theme assets for builds and Play Mode.
+    /// Re-links sharp Neo-Brutalist 9-slice sprites and theme assets for builds and Play Mode.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Kaplao/UI/Runtime Skin")]
@@ -15,10 +15,6 @@ namespace KaplaoGames.UI.Theme
         void Awake()
         {
             ApplySkin(transform);
-        }
-
-        void Start()
-        {
         }
 
         public static void ApplySkin(Transform root)
@@ -36,99 +32,69 @@ namespace KaplaoGames.UI.Theme
                 {
                     case StyledElementType.Panel:
                         Image pImg = el.GetComponent<Image>();
-                        int pRadius = el.Radius > 0 ? el.Radius : 16;
+                        int pRadius = Mathf.Clamp(el.Radius, 0, 4);
+                        if (pRadius == 0) pRadius = 4;
                         if (pImg != null && !KaplaoUiStyler.IsProtectedArtImage(pImg) && (pImg.sprite == null || KaplaoUiStyler.CanSafelyReplaceSprite(pImg.sprite)))
                         {
-                            pImg.sprite = KaplaoUiSprites.RoundedRect(pRadius);
+                            pImg.sprite = KaplaoUiSprites.Rect(pRadius);
                             pImg.type = Image.Type.Sliced;
-                            pImg.pixelsPerUnitMultiplier = 14f / pRadius;
+                            pImg.pixelsPerUnitMultiplier = 1f;
                         }
                         Transform border = el.transform.Find("UI_Border");
-                        if (border != null)
+                        if (border != null && border.TryGetComponent(out Image bImg))
                         {
-                            Image bImg = border.GetComponent<Image>();
-                            if (bImg != null)
-                            {
-                                bImg.sprite = KaplaoUiSprites.RoundedBorder(pRadius, 2);
-                                bImg.type = Image.Type.Sliced;
-                                bImg.pixelsPerUnitMultiplier = 14f / pRadius;
-                            }
+                            bImg.sprite = KaplaoUiSprites.RectBorder(pRadius, 3);
+                            bImg.type = Image.Type.Sliced;
+                            bImg.pixelsPerUnitMultiplier = 1f;
+                            bImg.color = KaplaoUiTheme.TokenInkBorder;
                         }
-                        Transform shadow = el.transform.Find("UI_Shadow");
-                        if (shadow != null)
-                        {
-                            Image sImg = shadow.GetComponent<Image>();
-                            if (sImg != null)
-                            {
-                                sImg.sprite = KaplaoUiSprites.SoftShadow(16, 28);
-                                sImg.type = Image.Type.Sliced;
-                            }
-                        }
-                        Transform glow = el.transform.Find("UI_TopGlow");
-                        if (glow != null)
-                        {
-                            Image gImg = glow.GetComponent<Image>();
-                            if (gImg != null)
-                            {
-                                gImg.sprite = KaplaoUiSprites.TopGradientOverlay();
-                                gImg.type = Image.Type.Sliced;
-                                gImg.pixelsPerUnitMultiplier = 14f / pRadius;
-                            }
-                        }
+                        DestroyChild(el.transform, "UI_Shadow");
+                        DestroyChild(el.transform, "UI_TopGlow");
+                        if (el.WithShadow)
+                            KaplaoUiStyler.EnsureHardShadow(el.gameObject, new Vector2(8f, -8f), KaplaoUiTheme.TokenInkBorder);
                         break;
 
                     case StyledElementType.Card:
                         Image cImg = el.GetComponent<Image>();
-                        int cRadius = el.Radius > 0 ? el.Radius : 12;
                         if (cImg != null && !KaplaoUiStyler.IsProtectedArtImage(cImg) && (cImg.sprite == null || KaplaoUiStyler.CanSafelyReplaceSprite(cImg.sprite)))
                         {
-                            cImg.sprite = KaplaoUiSprites.RoundedRect(cRadius);
+                            cImg.sprite = KaplaoUiSprites.Rect(2);
                             cImg.type = Image.Type.Sliced;
-                            cImg.pixelsPerUnitMultiplier = 14f / cRadius;
+                            cImg.pixelsPerUnitMultiplier = 1f;
                         }
-                        Transform cBorder = el.transform.Find("UI_Border");
-                        if (cBorder != null)
+                        Transform cardBorder = el.transform.Find("UI_Border");
+                        if (cardBorder != null && cardBorder.TryGetComponent(out Image cbImg))
                         {
-                            Image bImg = cBorder.GetComponent<Image>();
-                            if (bImg != null)
-                            {
-                                bImg.sprite = KaplaoUiSprites.RoundedBorder(cRadius, 2);
-                                bImg.type = Image.Type.Sliced;
-                                bImg.pixelsPerUnitMultiplier = 14f / cRadius;
-                            }
+                            cbImg.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                            cbImg.type = Image.Type.Sliced;
+                            cbImg.pixelsPerUnitMultiplier = 1f;
                         }
+                        DestroyChild(el.transform, "UI_Shadow");
+                        DestroyChild(el.transform, "UI_Divider");
                         break;
 
                     case StyledElementType.Button:
                         Button btn = el.GetComponent<Button>();
-                        int bRadius = el.Radius > 0 ? el.Radius : 10;
+                        int bRadius = Mathf.Clamp(el.Radius, 0, 4);
+                        if (bRadius == 0) bRadius = 2;
                         if (btn != null)
                         {
                             Image bImage = btn.targetGraphic as Image ?? btn.GetComponent<Image>();
                             if (bImage != null && !KaplaoUiStyler.IsProtectedArtImage(bImage) && (bImage.sprite == null || KaplaoUiStyler.CanSafelyReplaceSprite(bImage.sprite)))
                             {
-                                bImage.sprite = KaplaoUiSprites.RoundedRect(bRadius);
+                                bImage.sprite = KaplaoUiSprites.Rect(bRadius);
                                 bImage.type = Image.Type.Sliced;
-                                bImage.pixelsPerUnitMultiplier = 14f / bRadius;
+                                bImage.pixelsPerUnitMultiplier = 1f;
                             }
                         }
                         Transform btnBorder = el.transform.Find("UI_Border");
-                        if (btnBorder != null)
+                        if (btnBorder != null && btnBorder.TryGetComponent(out Image bbImg))
                         {
-                            Image bImg = btnBorder.GetComponent<Image>();
-                            if (bImg != null)
-                            {
-                                bImg.sprite = KaplaoUiSprites.RoundedBorder(bRadius, 2);
-                                bImg.type = Image.Type.Sliced;
-                                bImg.pixelsPerUnitMultiplier = 14f / bRadius;
-                            }
+                            bbImg.sprite = KaplaoUiSprites.RectBorder(bRadius, 2);
+                            bbImg.type = Image.Type.Sliced;
+                            bbImg.pixelsPerUnitMultiplier = 1f;
                         }
-                        Transform btnGlow = el.transform.Find("UI_BtnGlow");
-                        if (btnGlow != null)
-                        {
-                            if (Application.isPlaying) Destroy(btnGlow.gameObject);
-                            else DestroyImmediate(btnGlow.gameObject);
-                        }
+                        DestroyChild(el.transform, "UI_BtnGlow");
                         break;
 
                     case StyledElementType.InputField:
@@ -138,21 +104,17 @@ namespace KaplaoGames.UI.Theme
                             Image inImg = input.targetGraphic as Image ?? input.GetComponent<Image>();
                             if (inImg != null && !KaplaoUiStyler.IsProtectedArtImage(inImg) && (inImg.sprite == null || KaplaoUiStyler.CanSafelyReplaceSprite(inImg.sprite)))
                             {
-                                inImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                                inImg.sprite = KaplaoUiSprites.Rect(2);
                                 inImg.type = Image.Type.Sliced;
-                                inImg.pixelsPerUnitMultiplier = 14f / 10f;
+                                inImg.pixelsPerUnitMultiplier = 1f;
                             }
                         }
                         Transform inBorder = el.transform.Find("UI_Border");
-                        if (inBorder != null)
+                        if (inBorder != null && inBorder.TryGetComponent(out Image ibImg))
                         {
-                            Image bImg = inBorder.GetComponent<Image>();
-                            if (bImg != null)
-                            {
-                                bImg.sprite = KaplaoUiSprites.RoundedBorder(10, 2);
-                                bImg.type = Image.Type.Sliced;
-                                bImg.pixelsPerUnitMultiplier = 14f / 10f;
-                            }
+                            ibImg.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                            ibImg.type = Image.Type.Sliced;
+                            ibImg.pixelsPerUnitMultiplier = 1f;
                         }
                         break;
 
@@ -163,9 +125,37 @@ namespace KaplaoGames.UI.Theme
                             Image dropImg = drop.targetGraphic as Image ?? drop.GetComponent<Image>();
                             if (dropImg != null && !KaplaoUiStyler.IsProtectedArtImage(dropImg) && (dropImg.sprite == null || KaplaoUiStyler.CanSafelyReplaceSprite(dropImg.sprite)))
                             {
-                                dropImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                                dropImg.sprite = KaplaoUiSprites.Rect(2);
                                 dropImg.type = Image.Type.Sliced;
-                                dropImg.pixelsPerUnitMultiplier = 14f / 10f;
+                                dropImg.pixelsPerUnitMultiplier = 1f;
+                            }
+                            Transform dBorder = drop.transform.Find("UI_Border");
+                            if (dBorder != null && dBorder.TryGetComponent(out Image dbImg))
+                            {
+                                dbImg.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                                dbImg.type = Image.Type.Sliced;
+                            }
+                            Transform dArrow = drop.transform.Find("Arrow");
+                            if (dArrow != null && dArrow.TryGetComponent(out Image daImg))
+                            {
+                                daImg.sprite = KaplaoUiSprites.ChevronDown();
+                                daImg.preserveAspect = true;
+                            }
+                            if (drop.template != null)
+                            {
+                                Transform tBorder = drop.template.Find("UI_Border");
+                                if (tBorder != null && tBorder.TryGetComponent(out Image tbImg))
+                                {
+                                    tbImg.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                                    tbImg.type = Image.Type.Sliced;
+                                }
+                                Transform vp = drop.template.Find("Viewport");
+                                if (vp != null)
+                                {
+                                    Mask vpMask = vp.GetComponent<Mask>();
+                                    if (vpMask != null) Destroy(vpMask);
+                                    if (vp.GetComponent<RectMask2D>() == null) vp.gameObject.AddComponent<RectMask2D>();
+                                }
                             }
                         }
                         break;
@@ -177,20 +167,32 @@ namespace KaplaoGames.UI.Theme
                             Transform bg = slider.transform.Find("Background");
                             if (bg != null && bg.TryGetComponent(out Image bgImg))
                             {
-                                bgImg.sprite = KaplaoUiSprites.Pill();
+                                bgImg.sprite = KaplaoUiSprites.Rect(0);
                                 bgImg.type = Image.Type.Sliced;
+                            }
+                            Transform bgBorder = bg != null ? bg.Find("UI_Border") : null;
+                            if (bgBorder != null && bgBorder.TryGetComponent(out Image bgbImg))
+                            {
+                                bgbImg.sprite = KaplaoUiSprites.RectBorder(0, 2);
+                                bgbImg.type = Image.Type.Sliced;
                             }
                             Transform fill = slider.transform.Find("Fill Area/Fill");
                             if (fill != null && fill.TryGetComponent(out Image fillImg))
                             {
-                                fillImg.sprite = KaplaoUiSprites.Pill();
+                                fillImg.sprite = KaplaoUiSprites.Rect(0);
                                 fillImg.type = Image.Type.Sliced;
                             }
                             Transform handle = slider.transform.Find("Handle Slide Area/Handle");
                             if (handle != null && handle.TryGetComponent(out Image handleImg))
                             {
-                                handleImg.sprite = KaplaoUiSprites.Circle();
-                                handleImg.type = Image.Type.Simple;
+                                handleImg.sprite = KaplaoUiSprites.Rect(2);
+                                handleImg.type = Image.Type.Sliced;
+                            }
+                            Transform handleBorder = handle != null ? handle.Find("UI_Border") : null;
+                            if (handleBorder != null && handleBorder.TryGetComponent(out Image hbImg))
+                            {
+                                hbImg.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                                hbImg.type = Image.Type.Sliced;
                             }
                         }
                         break;
@@ -204,18 +206,49 @@ namespace KaplaoGames.UI.Theme
                             {
                                 tBgImg.sprite = KaplaoUiSprites.SwitchTrack();
                                 tBgImg.type = Image.Type.Sliced;
-                                tBgImg.pixelsPerUnitMultiplier = 2f;
+                                tBgImg.pixelsPerUnitMultiplier = 1f;
+                            }
+                            Transform tBorder = tBg != null ? tBg.Find("UI_Border") : null;
+                            if (tBorder != null && tBorder.TryGetComponent(out Image tBorderImg))
+                            {
+                                tBorderImg.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                                tBorderImg.type = Image.Type.Sliced;
                             }
                             Transform checkmark = tBg != null ? tBg.Find("Checkmark") : null;
                             if (checkmark != null && checkmark.TryGetComponent(out Image checkImg))
                             {
-                                checkImg.sprite = KaplaoUiSprites.Circle();
-                                checkImg.type = Image.Type.Simple;
-                                checkImg.preserveAspect = true;
+                                checkImg.sprite = KaplaoUiSprites.Rect(0);
+                                checkImg.type = Image.Type.Sliced;
+                                checkImg.preserveAspect = false;
                             }
                         }
                         break;
                 }
+            }
+
+            // Safety sweep: ensure no UI_Border anywhere ever renders with a missing sprite (solid opaque rectangle bug).
+            Image[] allImages = root.GetComponentsInChildren<Image>(true);
+            for (int i = 0; i < allImages.Length; i++)
+            {
+                Image img = allImages[i];
+                if (img != null && img.name == "UI_Border" && img.sprite == null)
+                {
+                    img.sprite = KaplaoUiSprites.RectBorder(2, 2);
+                    img.type = Image.Type.Sliced;
+                    img.pixelsPerUnitMultiplier = 1f;
+                    img.raycastTarget = false;
+                }
+            }
+        }
+
+        static void DestroyChild(Transform parent, string name)
+        {
+            if (parent == null) return;
+            Transform child = parent.Find(name);
+            if (child != null)
+            {
+                if (Application.isPlaying) Destroy(child.gameObject);
+                else DestroyImmediate(child.gameObject);
             }
         }
     }

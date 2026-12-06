@@ -12,8 +12,7 @@ using UnityEngine.UI;
 namespace KaplaoGames.UI
 {
     /// <summary>
-    /// Displays a sleek pop-down pill banner whenever the local player's role or host game mode changes.
-    /// (Usual: #10B981, Create: #38BDF8, Code: #818CF8, Runner: #F59E0B)
+    /// Displays a sharp Neo-Brutalist banner whenever the local player's role or host game mode changes.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Kaplao/UI/Mode Banner HUD")]
@@ -28,10 +27,10 @@ namespace KaplaoGames.UI
         Coroutine hideRoutine;
         int activeTweenId = -1;
 
-        static readonly Color ColorUsual = new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f); // #10B981
-        static readonly Color ColorCreate = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f); // #38BDF8
-        static readonly Color ColorCode = new Color(0x81 / 255f, 0x8C / 255f, 0xF8 / 255f); // #818CF8
-        static readonly Color ColorRunner = new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f); // #F59E0B
+        static readonly Color ColorUsual = KaplaoUiTheme.TokenAccentSuccess;  // #22C55E
+        static readonly Color ColorCreate = KaplaoUiTheme.TokenAccentPrimary; // #FFE600
+        static readonly Color ColorCode = KaplaoUiTheme.RarityEpic;           // #D946EF
+        static readonly Color ColorRunner = KaplaoUiTheme.RarityLegendary;    // #FF9500
 
         void Awake()
         {
@@ -139,9 +138,8 @@ namespace KaplaoGames.UI
             CancelActiveTweens();
             bannerRoot.gameObject.SetActive(true);
 
-            // Animate pop-down from top
-            bannerRoot.anchoredPosition = new Vector2(0f, 60f);
-            activeTweenId = LeanTween.value(bannerRoot.gameObject, 60f, -36f, 0.28f)
+            bannerRoot.anchoredPosition = new Vector2(0f, 52f);
+            activeTweenId = LeanTween.value(bannerRoot.gameObject, 52f, -24f, 0.14f)
                 .setEaseOutBack()
                 .setIgnoreTimeScale(true)
                 .setOnUpdate((float y) =>
@@ -163,7 +161,7 @@ namespace KaplaoGames.UI
             CancelActiveTweens();
             if (bannerRoot != null && bannerRoot.gameObject.activeInHierarchy)
             {
-                activeTweenId = LeanTween.value(bannerRoot.gameObject, bannerRoot.anchoredPosition.y, 60f, 0.22f)
+                activeTweenId = LeanTween.value(bannerRoot.gameObject, bannerRoot.anchoredPosition.y, 52f, 0.12f)
                     .setEaseInQuad()
                     .setIgnoreTimeScale(true)
                     .setOnUpdate((float y) =>
@@ -216,16 +214,18 @@ namespace KaplaoGames.UI
             bannerRoot.anchorMin = new Vector2(0.5f, 1f);
             bannerRoot.anchorMax = new Vector2(0.5f, 1f);
             bannerRoot.pivot = new Vector2(0.5f, 1f);
-            bannerRoot.anchoredPosition = new Vector2(0f, 60f);
+            bannerRoot.anchoredPosition = new Vector2(0f, 52f);
             bannerRoot.sizeDelta = new Vector2(220f, 38f);
 
             bannerBackground = rootObj.GetComponent<Image>() ?? rootObj.AddComponent<Image>();
-            bannerBackground.sprite = KaplaoUiSprites.Pill();
+            bannerBackground.sprite = KaplaoUiSprites.Rect(2);
             bannerBackground.type = Image.Type.Sliced;
-            bannerBackground.color = new Color(0.07f, 0.11f, 0.18f, 0.94f); // #121C2E
+            bannerBackground.color = KaplaoUiTheme.TokenSurfacePanel;
             bannerBackground.raycastTarget = false;
 
-            // Dot
+            KaplaoUiStyler.EnsureChildBorder(rootObj.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
+            KaplaoUiStyler.EnsureHardShadow(rootObj, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
+
             Transform dotTrans = rootObj.transform.Find("Dot");
             GameObject dotObj = dotTrans != null ? dotTrans.gameObject : new GameObject("Dot", typeof(RectTransform), typeof(Image));
             dotObj.transform.SetParent(rootObj.transform, false);
@@ -233,14 +233,13 @@ namespace KaplaoGames.UI
             dotRt.anchorMin = new Vector2(0f, 0.5f);
             dotRt.anchorMax = new Vector2(0f, 0.5f);
             dotRt.pivot = new Vector2(0.5f, 0.5f);
-            dotRt.anchoredPosition = new Vector2(20f, 0f);
+            dotRt.anchoredPosition = new Vector2(18f, 0f);
             dotRt.sizeDelta = new Vector2(10f, 10f);
             bannerAccentDot = dotObj.GetComponent<Image>();
-            bannerAccentDot.sprite = KaplaoUiSprites.Circle();
+            bannerAccentDot.sprite = KaplaoUiSprites.Rect(0);
             bannerAccentDot.color = ColorUsual;
             bannerAccentDot.raycastTarget = false;
 
-            // Text
             Transform textTrans = rootObj.transform.Find("Text");
             GameObject textObj = textTrans != null ? textTrans.gameObject : new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
             textObj.transform.SetParent(rootObj.transform, false);
@@ -248,13 +247,13 @@ namespace KaplaoGames.UI
             textRt.anchorMin = Vector2.zero;
             textRt.anchorMax = Vector2.one;
             textRt.offsetMin = new Vector2(34f, 0f);
-            textRt.offsetMax = new Vector2(-16f, 0f);
+            textRt.offsetMax = new Vector2(-14f, 0f);
 
             bannerText = textObj.GetComponent<TextMeshProUGUI>();
             bannerText.alignment = TextAlignmentOptions.MidlineLeft;
-            bannerText.fontSize = 13.5f;
+            bannerText.fontSize = 14f;
             bannerText.fontStyle = FontStyles.Bold;
-            bannerText.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f);
+            bannerText.color = KaplaoUiTheme.TokenTextPrimary;
             bannerText.raycastTarget = false;
         }
     }

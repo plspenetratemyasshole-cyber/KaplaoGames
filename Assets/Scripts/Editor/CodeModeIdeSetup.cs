@@ -75,10 +75,14 @@ namespace KaplaoGames.Editor
             GameObject viewport = FindOrCreateChild(treeScrollObject.transform, "Viewport");
             RectTransform viewportRect = viewport.GetComponent<RectTransform>();
             StretchFull(viewportRect);
-            Mask mask = viewport.GetComponent<Mask>() ?? viewport.AddComponent<Mask>();
-            mask.showMaskGraphic = false;
+            Mask oldMask = viewport.GetComponent<Mask>();
+            if (oldMask != null)
+                Object.DestroyImmediate(oldMask);
+            if (viewport.GetComponent<RectMask2D>() == null)
+                viewport.AddComponent<RectMask2D>();
             Image viewportImage = viewport.GetComponent<Image>() ?? viewport.AddComponent<Image>();
-            viewportImage.color = Color.white;
+            viewportImage.color = Color.clear;
+            viewportImage.raycastTarget = false;
 
             GameObject content = FindOrCreateChild(viewport.transform, "Content");
             RectTransform contentRect = content.GetComponent<RectTransform>();

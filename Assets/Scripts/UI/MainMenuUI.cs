@@ -556,7 +556,7 @@ namespace KaplaoGames.UI
                 RunnerSkinPreference.SetSelectedIndex(index);
         }
 
-        static readonly Color SettingsNicknameBg = new Color(0x2E / 255f, 0x2E / 255f, 0x2E / 255f, 1f);
+        static readonly Color SettingsNicknameBg = KaplaoUiTheme.TokenBgVoid;
 
         void RefreshAccountSettingsUi()
         {
@@ -568,7 +568,7 @@ namespace KaplaoGames.UI
                 settingsNicknameInput.readOnly = loggedIn;
                 settingsNicknameInput.interactable = !loggedIn;
 
-                // ColorBlock multiplies over targetGraphic — keep it white so bg stays #2E2E2E.
+                // ColorBlock multiplies over targetGraphic — keep it white so bg stays TokenBgVoid.
                 ColorBlock colors = settingsNicknameInput.colors;
                 colors.normalColor = Color.white;
                 colors.highlightedColor = Color.white;
@@ -584,8 +584,8 @@ namespace KaplaoGames.UI
                 if (settingsNicknameInput.textComponent != null)
                 {
                     settingsNicknameInput.textComponent.color = loggedIn
-                        ? new Color(0.72f, 0.72f, 0.74f, 1f)
-                        : Color.white;
+                        ? KaplaoUiTheme.TokenTextMuted
+                        : KaplaoUiTheme.TokenTextPrimary;
                 }
             }
 
@@ -1089,14 +1089,14 @@ namespace KaplaoGames.UI
                         PanelAnimStyle animStyle = (p == singlePlayerPanel || p == networkPanel)
                             ? PanelAnimStyle.SlideFromBottom
                             : PanelAnimStyle.PopScale;
-                        KaplaoUiAnimator.ShowPanel(p, animStyle, 0.22f);
+                        KaplaoUiAnimator.ShowPanel(p, animStyle, 0.14f);
                     }
                 }
                 else
                 {
                     if (p.activeSelf)
                     {
-                        KaplaoUiAnimator.HidePanel(p, PanelAnimStyle.Fade, 0.14f);
+                        KaplaoUiAnimator.HidePanel(p, PanelAnimStyle.Fade, 0.12f);
                     }
                 }
             }
@@ -1333,13 +1333,13 @@ namespace KaplaoGames.UI
             if (string.IsNullOrWhiteSpace(selectedWorldName) || deleteWorldConfirmPanel == null)
                 return;
 
-            KaplaoUiAnimator.ShowPanel(deleteWorldConfirmPanel, PanelAnimStyle.PopScale, 0.2f);
+            KaplaoUiAnimator.ShowPanel(deleteWorldConfirmPanel, PanelAnimStyle.PopScale, 0.14f);
         }
 
         void HideDeleteWorldConfirm()
         {
             if (deleteWorldConfirmPanel != null && deleteWorldConfirmPanel.activeSelf)
-                KaplaoUiAnimator.HidePanel(deleteWorldConfirmPanel, PanelAnimStyle.Fade, 0.14f);
+                KaplaoUiAnimator.HidePanel(deleteWorldConfirmPanel, PanelAnimStyle.Fade, 0.12f);
         }
 
         void OnConfirmDeleteWorldClicked()
@@ -1416,9 +1416,6 @@ namespace KaplaoGames.UI
 
             for (int i = 0; i < worlds.Count; i++)
                 CreateWorldEntry(worlds[i]);
-
-            if (worldListContent != null)
-                KaplaoUiAnimator.AnimateListStagger(worldListContent, 0.025f, 0.2f);
         }
 
         void ClearWorldListUi()
@@ -1482,14 +1479,10 @@ namespace KaplaoGames.UI
             {
                 title.text = item.Name;
                 title.fontStyle = FontStyles.Bold;
-                title.fontSize = 19f;
-                title.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
-                if (title.GetComponent<Shadow>() == null)
-                {
-                    Shadow sh = title.gameObject.AddComponent<Shadow>();
-                    sh.effectColor = new Color(0f, 0f, 0f, 0.45f);
-                    sh.effectDistance = new Vector2(1f, -1f);
-                }
+                title.fontSize = 16f;
+                title.color = KaplaoUiTheme.TokenTextPrimary;
+                Shadow existingSh = title.GetComponent<Shadow>();
+                if (existingSh != null) Destroy(existingSh);
                 view.Title = title;
             }
 
@@ -1503,8 +1496,8 @@ namespace KaplaoGames.UI
                 GameObject subObj = new GameObject("Subtitle", typeof(RectTransform));
                 subObj.transform.SetParent(title.transform.parent, false);
                 subtitle = subObj.AddComponent<TextMeshProUGUI>();
-                subtitle.fontSize = 13.5f;
-                subtitle.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f); // #94A3B8
+                subtitle.fontSize = 12f;
+                subtitle.color = KaplaoUiTheme.TokenTextMuted;
                 subtitle.raycastTarget = false;
 
                 // Adjust positions inside entry card
@@ -1524,8 +1517,8 @@ namespace KaplaoGames.UI
             if (subtitle != null)
             {
                 subtitle.text = WorldEntryView.FormatLastPlayed(item.LastPlayedUtcTicks);
-                subtitle.fontSize = 13.5f;
-                subtitle.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                subtitle.fontSize = 12f;
+                subtitle.color = KaplaoUiTheme.TokenTextMuted;
                 view.Subtitle = subtitle;
             }
 
@@ -1536,15 +1529,15 @@ namespace KaplaoGames.UI
                 accentObj.transform.SetParent(entry.transform, false);
                 accentObj.transform.SetAsFirstSibling();
                 Image barImg = accentObj.GetComponent<Image>();
-                barImg.sprite = KaplaoUiSprites.RoundedRect(4);
+                barImg.sprite = KaplaoUiSprites.Rect(0);
                 barImg.type = Image.Type.Sliced;
-                barImg.color = KaplaoUiTheme.Current.Palette.PrimaryNeon;
+                barImg.color = KaplaoUiTheme.TokenAccentPrimary;
                 barImg.raycastTarget = false;
                 RectTransform rt = accentObj.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0f, 0.12f);
-                rt.anchorMax = new Vector2(0f, 0.88f);
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 0.5f);
-                rt.anchoredPosition = new Vector2(4f, 0f);
+                rt.anchoredPosition = Vector2.zero;
                 rt.sizeDelta = new Vector2(4f, 0f);
                 view.SelectionAccentBar = barImg;
                 accentObj.SetActive(false);
@@ -1602,8 +1595,8 @@ namespace KaplaoGames.UI
                     if (image != null)
                     {
                         image.color = entry == entryObject
-                            ? new Color(0x1D / 255f, 0x3A / 255f, 0x5F / 255f, 0.98f)
-                            : new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.95f);
+                            ? KaplaoUiTheme.TokenSurfaceRaised
+                            : KaplaoUiTheme.TokenSurfacePanel;
                     }
                 }
             }
@@ -1614,7 +1607,7 @@ namespace KaplaoGames.UI
             if (worldActionsBar != null)
             {
                 if (visible)
-                    KaplaoUiAnimator.ShowPanel(worldActionsBar, PanelAnimStyle.SlideFromBottom, 0.18f);
+                    KaplaoUiAnimator.ShowPanel(worldActionsBar, PanelAnimStyle.SlideFromBottom, 0.14f);
                 else
                     KaplaoUiAnimator.HidePanel(worldActionsBar, PanelAnimStyle.Fade, 0.12f);
             }
@@ -1752,9 +1745,6 @@ namespace KaplaoGames.UI
                 CreateLanServerEntry(response);
 
             SetNetworkStatus(BuildServerCountStatus());
-
-            if (serverListContent != null)
-                KaplaoUiAnimator.AnimateListStagger(serverListContent, 0.025f, 0.2f);
         }
 
         string BuildServerCountStatus()
@@ -1785,8 +1775,8 @@ namespace KaplaoGames.UI
             TextMeshProUGUI text = uiEntry.GetComponentInChildren<TextMeshProUGUI>();
             if (text != null)
             {
-                text.text = $"<color=#38BDF8>[PUBLIC]</color> <b>{entry.name}</b>\n<color=#94A3B8>{entry.address}</color>";
-                text.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                text.text = $"<color=#FFE600>[PUBLIC]</color> <b>{entry.name}</b>\n<color=#9E9EA8>{entry.address}</color>";
+                text.color = KaplaoUiTheme.TokenTextPrimary;
             }
 
             Button button = uiEntry.GetComponent<Button>();
@@ -1818,8 +1808,8 @@ namespace KaplaoGames.UI
                 : string.Empty;
             if (text != null)
             {
-                text.text = $"<color=#10B981>[LAN]</color> <b>{serverName}</b>\n<color=#94A3B8>{address}</color>";
-                text.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                text.text = $"<color=#22C55E>[LAN]</color> <b>{serverName}</b>\n<color=#9E9EA8>{address}</color>";
+                text.color = KaplaoUiTheme.TokenTextPrimary;
             }
 
             Button button = entry.GetComponent<Button>();

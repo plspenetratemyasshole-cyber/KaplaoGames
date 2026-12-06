@@ -333,19 +333,19 @@ namespace KaplaoGames.UI
                 if (isServer && isLanOpen)
                 {
                     int port = net != null ? net.GetActiveListenPort() : 7777;
-                    pauseStatusPillLabel.text = $"<color=#10B981>●</color> <color=#E2E8F0>LAN Open ({port})</color>";
+                    pauseStatusPillLabel.text = $"<color=#22C55E>[LAN]</color> <color=#FAF9F6>OPEN ({port})</color>";
                 }
                 else if (isServer)
                 {
-                    pauseStatusPillLabel.text = "<color=#38BDF8>●</color> <color=#E2E8F0>Solo World</color>";
+                    pauseStatusPillLabel.text = "<color=#FFE600>[SOLO]</color> <color=#FAF9F6>WORLD</color>";
                 }
                 else if (NetworkClient.isConnected)
                 {
-                    pauseStatusPillLabel.text = "<color=#FBBF24>●</color> <color=#E2E8F0>Connected</color>";
+                    pauseStatusPillLabel.text = "<color=#22C55E>[ONLINE]</color> <color=#FAF9F6>CONNECTED</color>";
                 }
                 else
                 {
-                    pauseStatusPillLabel.text = "<color=#94A3B8>●</color> <color=#94A3B8>Offline</color>";
+                    pauseStatusPillLabel.text = "<color=#9E9EA8>[OFFLINE]</color>";
                 }
             }
         }

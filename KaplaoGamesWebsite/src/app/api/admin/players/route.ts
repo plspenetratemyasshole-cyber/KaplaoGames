@@ -20,6 +20,7 @@ import {
   upsertPlayerRole,
 } from "@/lib/store";
 import { deletePlayerEconomyData } from "@/lib/economy";
+import { deletePlayerDuelData } from "@/lib/duels";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,7 @@ export async function DELETE(request: Request) {
     }
 
     await deletePlayerEconomyData(email);
+    await deletePlayerDuelData(email);
 
     return NextResponse.json({ ok: true, deletedEmail: email });
   } catch (error) {

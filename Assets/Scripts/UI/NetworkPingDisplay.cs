@@ -8,7 +8,7 @@ namespace KaplaoGames.UI
 {
     /// <summary>
     /// Network & performance HUD displaying smoothed FPS and round-trip ping time
-    /// with color thresholds (green / yellow / red) and dark pill styling.
+    /// styled in Arcade Neo-Brutalism (DESIGN.md).
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Kaplao/UI/Network Ping Display")]
@@ -49,18 +49,18 @@ namespace KaplaoGames.UI
 
         static string BuildPerfText(int fps)
         {
-            string fpsColor = fps >= 50 ? "#34D399" : (fps >= 30 ? "#FBBF24" : "#F87171");
-            string fpsPart = $"<color=#FFFFFF>FPS</color> <color={fpsColor}>{fps}</color>  <color=#64748B>|</color>  <color=#FFFFFF>PING</color>";
+            string fpsColor = fps >= 50 ? "#22C55E" : (fps >= 30 ? "#FFE600" : "#FF3B30");
+            string fpsPart = $"<color=#FAF9F6>FPS</color> <color={fpsColor}>{fps}</color>  <color=#2E2E36>|</color>  <color=#FAF9F6>PING</color>";
 
             if (!NetworkClient.active || !NetworkClient.isConnected)
-                return $"{fpsPart} <color=#94A3B8>--</color>";
+                return $"{fpsPart} <color=#9E9EA8>--</color>";
 
             double rttSeconds = NetworkTime.rtt;
             if (rttSeconds <= 0.0 || double.IsNaN(rttSeconds) || double.IsInfinity(rttSeconds))
-                return $"{fpsPart} <color=#94A3B8>--</color>";
+                return $"{fpsPart} <color=#9E9EA8>--</color>";
 
             int pingMs = Mathf.Max(0, Mathf.RoundToInt((float)(rttSeconds * 1000.0)));
-            string pingColor = pingMs < 80 ? "#34D399" : (pingMs < 160 ? "#FBBF24" : "#F87171");
+            string pingColor = pingMs < 80 ? "#22C55E" : (pingMs < 160 ? "#FFE600" : "#FF3B30");
             return $"{fpsPart} <color={pingColor}>{pingMs}ms</color>";
         }
 
@@ -94,41 +94,19 @@ namespace KaplaoGames.UI
                 rootRect.anchorMax = new Vector2(1f, 1f);
                 rootRect.pivot = new Vector2(1f, 1f);
                 rootRect.anchoredPosition = new Vector2(-16f, -14f);
-                rootRect.sizeDelta = new Vector2(230f, 34f);
+                rootRect.sizeDelta = new Vector2(236f, 34f);
             }
 
             Image bg = root.GetComponent<Image>();
             if (bg == null)
                 bg = root.gameObject.AddComponent<Image>();
-            bg.sprite = KaplaoUiSprites.RoundedRect(14);
+            bg.sprite = KaplaoUiSprites.Rect(2);
             bg.type = Image.Type.Sliced;
-            bg.color = new Color(0.04f, 0.06f, 0.12f, 0.90f);
+            bg.color = KaplaoUiTheme.TokenSurfacePanel;
             bg.raycastTarget = false;
 
-            Transform borderTrans = root.Find("UI_Border");
-            GameObject borderObj;
-            if (borderTrans == null)
-            {
-                borderObj = new GameObject("UI_Border", typeof(RectTransform), typeof(Image));
-                borderObj.transform.SetParent(root, false);
-            }
-            else
-            {
-                borderObj = borderTrans.gameObject;
-            }
-
-            RectTransform borderRect = borderObj.GetComponent<RectTransform>();
-            borderRect.anchorMin = Vector2.zero;
-            borderRect.anchorMax = Vector2.one;
-            borderRect.offsetMin = Vector2.zero;
-            borderRect.offsetMax = Vector2.zero;
-
-            Image borderImg = borderObj.GetComponent<Image>();
-            borderImg.sprite = KaplaoUiSprites.RoundedBorder(14, 2);
-            borderImg.type = Image.Type.Sliced;
-            borderImg.pixelsPerUnitMultiplier = 1f;
-            borderImg.raycastTarget = false;
-            borderImg.color = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.35f);
+            KaplaoUiStyler.EnsureChildBorder(root, 2, 2, KaplaoUiTheme.TokenInkBorder);
+            KaplaoUiStyler.EnsureHardShadow(root.gameObject, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
 
             Transform labelTransform = root.Find("PingLabel");
             GameObject labelObject;
@@ -155,19 +133,20 @@ namespace KaplaoGames.UI
                 pingLabel = labelObject.AddComponent<TextMeshProUGUI>();
 
             pingLabel.alignment = TextAlignmentOptions.Center;
-            pingLabel.fontSize = 15.5f;
+            pingLabel.fontSize = 14f;
             pingLabel.fontStyle = FontStyles.Bold;
-            pingLabel.color = Color.white;
+            pingLabel.color = KaplaoUiTheme.TokenTextPrimary;
             pingLabel.raycastTarget = false;
             pingLabel.textWrappingMode = TextWrappingModes.NoWrap;
 
-            Shadow shadow = labelObject.GetComponent<Shadow>();
-            if (shadow == null)
-                shadow = labelObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
-            shadow.effectDistance = new Vector2(1f, -1f);
+            Shadow oldShadow = labelObject.GetComponent<Shadow>();
+            if (oldShadow != null)
+            {
+                if (Application.isPlaying) Destroy(oldShadow);
+                else DestroyImmediate(oldShadow);
+            }
 
-            pingLabel.text = "<color=#E2E8F0>FPS</color> <color=#34D399>60</color>";
+            pingLabel.text = "<color=#FAF9F6>FPS</color> <color=#22C55E>60</color>";
         }
     }
 }

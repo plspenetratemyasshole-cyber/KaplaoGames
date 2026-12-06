@@ -102,7 +102,7 @@ namespace KaplaoGames.UI
         void OpenPanel()
         {
             if (panelRoot == null) return;
-            KaplaoUiAnimator.ShowPanel(panelRoot, PanelAnimStyle.PopScale, 0.24f);
+            KaplaoUiAnimator.ShowPanel(panelRoot, PanelAnimStyle.PopScale, 0.14f);
             HideDeleteConfirm();
             RefreshModeratorAccess();
             RefreshSearch();
@@ -112,7 +112,7 @@ namespace KaplaoGames.UI
         {
             HideDeleteConfirm();
             if (panelRoot != null)
-                KaplaoUiAnimator.HidePanel(panelRoot, PanelAnimStyle.Fade, 0.16f);
+                KaplaoUiAnimator.HidePanel(panelRoot, PanelAnimStyle.Fade, 0.12f);
         }
 
         void RefreshModeratorAccess()
@@ -220,20 +220,16 @@ namespace KaplaoGames.UI
                 {
                     title.text = entry.title;
                     title.fontStyle = FontStyles.Bold;
-                    title.fontSize = 18f;
-                    title.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
-                    if (title.GetComponent<Shadow>() == null)
-                    {
-                        Shadow sh = title.gameObject.AddComponent<Shadow>();
-                        sh.effectColor = new Color(0f, 0f, 0f, 0.45f);
-                        sh.effectDistance = new Vector2(1f, -1f);
-                    }
+                    title.fontSize = 16f;
+                    title.color = KaplaoUiTheme.TokenTextPrimary;
+                    Shadow oldSh = title.GetComponent<Shadow>();
+                    if (oldSh != null) Destroy(oldSh);
                 }
                 if (author != null)
                 {
                     author.text = "by " + entry.author_nick;
-                    author.fontSize = 13.5f;
-                    author.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                    author.fontSize = 12f;
+                    author.color = KaplaoUiTheme.TokenTextMuted;
                 }
 
                 Transform accentTrans = t.Find("SelectionAccentBar");
@@ -243,15 +239,15 @@ namespace KaplaoGames.UI
                     barObj.transform.SetParent(t, false);
                     barObj.transform.SetAsFirstSibling();
                     Image barImg = barObj.GetComponent<Image>();
-                    barImg.sprite = KaplaoUiSprites.RoundedRect(4);
+                    barImg.sprite = KaplaoUiSprites.Rect(0);
                     barImg.type = Image.Type.Sliced;
-                    barImg.color = KaplaoUiTheme.Current.Palette.PrimaryNeon;
+                    barImg.color = KaplaoUiTheme.TokenAccentPrimary;
                     barImg.raycastTarget = false;
                     RectTransform rt = barObj.GetComponent<RectTransform>();
-                    rt.anchorMin = new Vector2(0f, 0.12f);
-                    rt.anchorMax = new Vector2(0f, 0.88f);
+                    rt.anchorMin = new Vector2(0f, 0f);
+                    rt.anchorMax = new Vector2(0f, 1f);
                     rt.pivot = new Vector2(0f, 0.5f);
-                    rt.anchoredPosition = new Vector2(4f, 0f);
+                    rt.anchoredPosition = Vector2.zero;
                     rt.sizeDelta = new Vector2(4f, 0f);
                     barObj.SetActive(false);
                 }
@@ -263,9 +259,6 @@ namespace KaplaoGames.UI
             }
 
             HighlightSelectedEntry();
-
-            if (listContent != null)
-                KaplaoUiAnimator.AnimateListStagger(listContent, 0.025f, 0.2f);
         }
 
         void ClearEntries()
@@ -299,31 +292,30 @@ namespace KaplaoGames.UI
 
                 Image bg = obj.GetComponent<Image>() ?? obj.GetComponentInChildren<Image>();
                 Color targetBg = isSelected
-                    ? new Color(0x1E / 255f, 0x3A / 255f, 0x5F / 255f, 0.98f)
-                    : new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.95f);
+                    ? new Color32(0x30, 0x30, 0x38, 0xFF)
+                    : KaplaoUiTheme.TokenSurfaceRaised;
                 if (bg != null)
                     bg.color = targetBg;
 
                 Color targetBorder = isSelected
-                    ? new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.95f)
-                    : new Color(0x2B / 255f, 0x3B / 255f, 0x5C / 255f, 0.55f);
-
+                    ? KaplaoUiTheme.TokenAccentPrimary
+                    : KaplaoUiTheme.TokenInkBorder;
                 Transform borderTrans = obj.transform.Find("UI_Border");
-                if (borderTrans != null && borderTrans.TryGetComponent(out Image border))
-                {
-                    border.color = targetBorder;
-                }
+                if (borderTrans != null && borderTrans.TryGetComponent(out Image borderImg))
+                    borderImg.color = targetBorder;
 
                 Transform accentTrans = obj.transform.Find("SelectionAccentBar");
                 if (accentTrans != null)
                 {
                     accentTrans.gameObject.SetActive(isSelected);
+                    if (accentTrans.TryGetComponent(out Image barImg))
+                        barImg.color = KaplaoUiTheme.TokenAccentPrimary;
                 }
 
                 UiButtonLeanScale juice = obj.GetComponent<UiButtonLeanScale>();
                 if (juice != null)
                 {
-                    juice.SetBaseColors(targetBg, targetBorder);
+                    juice.SetButtonColors(targetBg, new Color32(0x30, 0x30, 0x38, 0xFF), new Color32(0x1E, 0x1E, 0x24, 0xFF), targetBorder);
                 }
             }
         }
@@ -376,13 +368,13 @@ namespace KaplaoGames.UI
                     $"Permanently delete \"{selected.title}\" from public servers?\nThis cannot be undone.";
             }
 
-            KaplaoUiAnimator.ShowPanel(deleteConfirmPanel, PanelAnimStyle.PopScale, 0.2f);
+            KaplaoUiAnimator.ShowPanel(deleteConfirmPanel, PanelAnimStyle.PopScale, 0.14f);
         }
 
         void HideDeleteConfirm()
         {
             if (deleteConfirmPanel != null && deleteConfirmPanel.activeSelf)
-                KaplaoUiAnimator.HidePanel(deleteConfirmPanel, PanelAnimStyle.Fade, 0.14f);
+                KaplaoUiAnimator.HidePanel(deleteConfirmPanel, PanelAnimStyle.Fade, 0.12f);
         }
 
         void ConfirmDeleteSelected()

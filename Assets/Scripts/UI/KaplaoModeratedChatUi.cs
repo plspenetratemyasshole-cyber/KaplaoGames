@@ -83,10 +83,15 @@ namespace KaplaoGames.UI
                 Image chatBg = chatRoot.GetComponent<Image>();
                 if (chatBg != null)
                 {
-                    chatBg.sprite = KaplaoUiSprites.RoundedRect(12);
+                    chatBg.sprite = KaplaoUiSprites.Rect(4);
                     chatBg.type = Image.Type.Sliced;
-                    chatBg.color = new Color(0.06f, 0.09f, 0.15f, 0.72f);
+                    chatBg.color = new Color(
+                        KaplaoUiTheme.TokenSurfacePanel.r,
+                        KaplaoUiTheme.TokenSurfacePanel.g,
+                        KaplaoUiTheme.TokenSurfacePanel.b,
+                        0.92f);
                 }
+                KaplaoUiStyler.EnsureChildBorder(chatRoot.transform, 4, 2, KaplaoUiTheme.TokenInkBorder);
             }
 
             if (chatScrollRect != null)

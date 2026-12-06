@@ -1,12 +1,12 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using KaplaoGames.UI.Theme;
 
 namespace KaplaoGames.UI.Animation
 {
     /// <summary>
-    /// Live value badge for settings sliders showing percentage (e.g. "60%").
-    /// Positioned neatly to the right of the slider and punches slightly when modified.
+    /// Live value label for settings sliders showing percentage (e.g. "60%").
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Slider))]
@@ -68,32 +68,37 @@ namespace KaplaoGames.UI.Animation
 
         public void EnsureBadge()
         {
-            if (badgeLabel != null)
-                return;
-
-            Transform existing = transform.Find("ValueBadge");
-            GameObject badgeGo;
-            if (existing != null)
+            if (badgeLabel == null)
             {
-                badgeGo = existing.gameObject;
+                Transform existing = transform.Find("ValueBadge");
+                GameObject badgeGo;
+                if (existing != null)
+                {
+                    badgeGo = existing.gameObject;
+                }
+                else
+                {
+                    badgeGo = new GameObject("ValueBadge", typeof(RectTransform), typeof(TextMeshProUGUI));
+                    badgeGo.transform.SetParent(transform, false);
+                }
+
+                badgeRect = badgeGo.GetComponent<RectTransform>();
+                badgeRect.anchorMin = new Vector2(1f, 0.5f);
+                badgeRect.anchorMax = new Vector2(1f, 0.5f);
+                badgeRect.pivot = new Vector2(0f, 0.5f);
+                badgeRect.anchoredPosition = new Vector2(offsetX, 0f);
+                badgeRect.sizeDelta = new Vector2(52f, 24f);
+
+                badgeLabel = badgeGo.GetComponent<TextMeshProUGUI>();
             }
             else
             {
-                badgeGo = new GameObject("ValueBadge", typeof(RectTransform), typeof(TextMeshProUGUI));
-                badgeGo.transform.SetParent(transform, false);
+                badgeRect = badgeLabel.GetComponent<RectTransform>();
             }
 
-            badgeRect = badgeGo.GetComponent<RectTransform>();
-            badgeRect.anchorMin = new Vector2(1f, 0.5f);
-            badgeRect.anchorMax = new Vector2(1f, 0.5f);
-            badgeRect.pivot = new Vector2(0f, 0.5f);
-            badgeRect.anchoredPosition = new Vector2(offsetX, 0f);
-            badgeRect.sizeDelta = new Vector2(52f, 24f);
-
-            badgeLabel = badgeGo.GetComponent<TextMeshProUGUI>();
-            badgeLabel.fontSize = 13.5f;
+            badgeLabel.fontSize = 14f;
             badgeLabel.fontStyle = FontStyles.Bold;
-            badgeLabel.color = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f); // #38BDF8
+            badgeLabel.color = KaplaoUiTheme.TokenAccentPrimary; // #FFE600
             badgeLabel.alignment = TextAlignmentOptions.MidlineLeft;
             badgeLabel.raycastTarget = false;
         }
@@ -116,8 +121,8 @@ namespace KaplaoGames.UI.Animation
                 if (punch && Application.isPlaying && badgeRect != null)
                 {
                     LeanTween.cancel(badgeRect.gameObject);
-                    badgeRect.localScale = Vector3.one * 1.2f;
-                    LeanTween.scale(badgeRect.gameObject, Vector3.one, 0.16f)
+                    badgeRect.localScale = Vector3.one * 1.12f;
+                    LeanTween.scale(badgeRect.gameObject, Vector3.one, 0.12f)
                         .setIgnoreTimeScale(true)
                         .setEase(LeanTweenType.easeOutQuad);
                 }

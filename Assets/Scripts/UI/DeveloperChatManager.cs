@@ -417,15 +417,15 @@ namespace KaplaoGames.UI
                     if (msg.isFromAdmin)
                     {
                         string adminName = !string.IsNullOrEmpty(msg.adminNickname) ? msg.adminNickname : "Developer";
-                        textComponent.text = $"<color=#38BDF8><b>{adminName} (Dev):</b></color>\n{msg.message}";
+                        textComponent.text = $"<color=#FFE600><b>{adminName} (Dev):</b></color>\n{msg.message}";
                     }
                     else
                     {
                         // Show player's own message
                         string playerName = !string.IsNullOrEmpty(msg.senderNickname) ? msg.senderNickname : "You";
-                        textComponent.text = $"<color=#94A3B8><b>{playerName}:</b></color>\n{msg.message}";
+                        textComponent.text = $"<color=#9E9EA8><b>{playerName}:</b></color>\n{msg.message}";
                     }
-                    textComponent.color = Color.white;
+                    textComponent.color = Theme.KaplaoUiTheme.TokenTextPrimary;
                     Debug.Log($"[DeveloperChat] Set text: {textComponent.text}");
                 }
                 else
@@ -436,11 +436,12 @@ namespace KaplaoGames.UI
                 Image bubbleImg = msgObj.GetComponent<Image>();
                 if (bubbleImg != null)
                 {
-                    bubbleImg.sprite = Theme.KaplaoUiSprites.RoundedRect(10);
+                    bubbleImg.sprite = Theme.KaplaoUiSprites.Rect(0);
                     bubbleImg.type = Image.Type.Sliced;
                     bubbleImg.color = msg.isFromAdmin
-                        ? new Color(0x13 / 255f, 0x27 / 255f, 0x42 / 255f, 0.92f)
-                        : new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.92f);
+                        ? Theme.KaplaoUiTheme.TokenSurfaceRaised
+                        : Theme.KaplaoUiTheme.TokenSurfacePanel;
+                    Theme.KaplaoUiStyler.EnsureRowDivider(msgObj.transform, Theme.KaplaoUiTheme.TokenInkDivider);
                 }
             }
 

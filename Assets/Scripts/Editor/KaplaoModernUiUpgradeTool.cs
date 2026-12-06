@@ -343,6 +343,12 @@ namespace KaplaoGames.Editor
                     if (refTmp != null && refTmp.font != null && mktTmp != null)
                         mktTmp.font = refTmp.font;
                 }
+                TMP_FontAsset unifiedFont = ResolveUnifiedMenuFont(canvas);
+                if (unifiedFont != null)
+                {
+                    if (shopBtnT != null) ApplyFontRecursive(shopBtnT, unifiedFont);
+                    ApplyFontRecursive(existingPanel, unifiedFont);
+                }
                 MainMenuSceneUiBinder.EnsureShopLocalizedLabels(canvas.transform, canvas.gameObject.scene);
                 return;
             }
@@ -378,9 +384,9 @@ namespace KaplaoGames.Editor
             pillRt.anchoredPosition = new Vector2(-216f, 0f);
             pillRt.sizeDelta = new Vector2(146f, 34f);
 
-            TextMeshProUGUI balTxt = CreateEditorTmp(pill.transform, "BalanceText", "0 KC", 15f, FontStyles.Bold,
+            TextMeshProUGUI balTxt = CreateEditorTmp(pill.transform, "BalanceText", "0 KC", 14f, FontStyles.Bold,
                 Vector2.zero, Vector2.one, new Vector2(10f, 0f), new Vector2(-10f, 0f), TextAlignmentOptions.Center);
-            balTxt.color = new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f);
+            balTxt.color = KaplaoUiTheme.TokenTextOnAccent;
 
             CreateEditorButton(header.transform, "RefreshButton", "Refresh", new Vector2(-108f, 0f), new Vector2(96f, 34f), new Vector2(1f, 0.5f));
             CreateEditorButton(header.transform, "CloseButton", "Close", new Vector2(0f, 0f), new Vector2(96f, 34f), new Vector2(1f, 0.5f));
@@ -438,8 +444,8 @@ namespace KaplaoGames.Editor
             cRt.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = contentObj.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
-            vlg.padding = new RectOffset(8, 8, 8, 8);
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(6, 6, 6, 6);
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = false;
@@ -472,7 +478,7 @@ namespace KaplaoGames.Editor
                 guestPanel.transform,
                 "GuestMessage",
                 "Sign in to your Kaplao account in Settings to use KapCoins and the Shop",
-                17f,
+                16f,
                 FontStyles.Normal,
                 new Vector2(0f, 0.42f),
                 new Vector2(1f, 1f),
@@ -489,14 +495,14 @@ namespace KaplaoGames.Editor
                 panel.transform,
                 "StatusLabel",
                 string.Empty,
-                13f,
+                12f,
                 FontStyles.Normal,
                 new Vector2(0f, 0f),
                 new Vector2(1f, 0f),
                 new Vector2(24f, 10f),
                 new Vector2(-24f, 36f),
                 TextAlignmentOptions.Center);
-            st.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+            st.color = KaplaoUiTheme.TokenTextMuted;
 
             panel.SetActive(false);
             MainMenuSceneUiBinder.EnsureShopLocalizedLabels(canvas.transform, canvas.gameObject.scene);
@@ -526,7 +532,7 @@ namespace KaplaoGames.Editor
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.fontStyle = style;
-            tmp.color = Color.white;
+            tmp.color = KaplaoUiTheme.TokenTextPrimary;
             tmp.alignment = alignment;
             tmp.raycastTarget = false;
             return tmp;
@@ -549,7 +555,7 @@ namespace KaplaoGames.Editor
             rt.anchoredPosition = anchoredPos;
             rt.sizeDelta = size;
 
-            CreateEditorTmp(btnObj.transform, "Text", text, 14.5f, FontStyles.Bold,
+            CreateEditorTmp(btnObj.transform, "Text", text, 14f, FontStyles.Bold,
                 Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f), TextAlignmentOptions.Center);
 
             return btnObj.GetComponent<Button>();
@@ -597,6 +603,7 @@ namespace KaplaoGames.Editor
             if (anim == null)
                 anim = t.gameObject.AddComponent<KaplaoPanelAnimator>();
             anim.Style = style;
+            anim.Duration = 0.14f;
         }
 
         #region MainMenu Polish
@@ -627,12 +634,12 @@ namespace KaplaoGames.Editor
                 grt.anchoredPosition = new Vector2(0f, -40f);
                 grt.localScale = Vector3.one;
 
-                // Glass card background
-                KaplaoUiStyler.StylePanel(group.gameObject, true, true);
+                // Solid Neo-Brutalist panel background (no glassmorphism/glow)
+                KaplaoUiStyler.StylePanel(group.gameObject, true, false);
                 if (group.TryGetComponent(out Image gImg))
                 {
-                    gImg.sprite = KaplaoUiSprites.RoundedRect(18);
-                    gImg.color = new Color(KaplaoUiTheme.Current.SurfacePrimary.r, KaplaoUiTheme.Current.SurfacePrimary.g, KaplaoUiTheme.Current.SurfacePrimary.b, 0.78f);
+                    gImg.sprite = KaplaoUiSprites.Rect(4);
+                    gImg.color = KaplaoUiTheme.TokenSurfacePanel;
                 }
 
                 VerticalLayoutGroup vlg = group.GetComponent<VerticalLayoutGroup>() ?? group.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -658,17 +665,23 @@ namespace KaplaoGames.Editor
                         btnT.SetParent(group, false);
                         btnT.localScale = Vector3.one;
                         float btnH = (buttonOrder[i] == "ExitButton") ? 42f : 44f;
-                        float fontS = (buttonOrder[i] == "ExitButton") ? 16.5f : 17.5f;
+                        float fontS = (buttonOrder[i] == "SinglePlayerButton") ? 16f : 15f;
                         KaplaoButtonVariant variant = (buttonOrder[i] == "SinglePlayerButton") ? KaplaoButtonVariant.Primary :
                                                       (buttonOrder[i] == "ExitButton") ? KaplaoButtonVariant.Danger : KaplaoButtonVariant.Secondary;
 
                         StyleMenuButtonWithLayout(group, buttonOrder[i], variant, 280f, btnH);
 
+                        TMP_FontAsset menuFont = ResolveUnifiedMenuFont(canvas);
                         var tmp = btnT.GetComponentInChildren<TextMeshProUGUI>(true);
                         if (tmp != null)
                         {
+                            if (menuFont != null)
+                                tmp.font = menuFont;
                             tmp.fontSize = fontS;
                             tmp.fontStyle = FontStyles.Bold;
+                            tmp.enableAutoSizing = true;
+                            tmp.fontSizeMin = 12f;
+                            tmp.fontSizeMax = fontS;
                         }
                     }
                 }
@@ -701,15 +714,15 @@ namespace KaplaoGames.Editor
                 srt.sizeDelta = new Vector2(780f, 620f);
                 srt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(singlePlayerPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(singlePlayerPanel.gameObject, true, false);
 
                 Transform title = singlePlayerPanel.Find("Title");
                 SetAnchored(title, new Vector2(0f, 260f), new Vector2(400f, 36f));
                 if (title != null && title.TryGetComponent(out TextMeshProUGUI titleTmp))
                 {
-                    titleTmp.fontSize = 22f;
+                    titleTmp.fontSize = 24f;
                     titleTmp.fontStyle = FontStyles.Bold;
-                    titleTmp.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                    titleTmp.color = KaplaoUiTheme.TokenTextPrimary;
                     titleTmp.alignment = TextAlignmentOptions.Center;
                     titleTmp.raycastTarget = false;
                 }
@@ -721,7 +734,7 @@ namespace KaplaoGames.Editor
                     if (title2.TryGetComponent(out TextMeshProUGUI t2Tmp))
                     {
                         t2Tmp.fontSize = 16f;
-                        t2Tmp.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                        t2Tmp.color = KaplaoUiTheme.TokenTextMuted;
                         t2Tmp.alignment = TextAlignmentOptions.Center;
                         t2Tmp.raycastTarget = false;
                     }
@@ -746,6 +759,7 @@ namespace KaplaoGames.Editor
                     ScrollRect sr = scrollView.GetComponent<ScrollRect>();
                     if (sr != null)
                         KaplaoUiStyler.StyleScrollView(sr);
+                    KaplaoUiStyler.EnsureChildBorder(scrollView, 0, 2, KaplaoUiTheme.TokenInkBorder);
 
                     Transform viewport = scrollView.Find("Viewport");
                     if (viewport != null)
@@ -761,8 +775,8 @@ namespace KaplaoGames.Editor
                         if (content != null)
                         {
                             VerticalLayoutGroup layout = content.GetComponent<VerticalLayoutGroup>() ?? content.gameObject.AddComponent<VerticalLayoutGroup>();
-                            layout.spacing = 8f;
-                            layout.padding = new RectOffset(8, 8, 8, 8);
+                            layout.spacing = 6f;
+                            layout.padding = new RectOffset(6, 6, 6, 6);
                             layout.childAlignment = TextAnchor.UpperCenter;
                             layout.childControlWidth = true;
                             layout.childControlHeight = false;
@@ -786,12 +800,12 @@ namespace KaplaoGames.Editor
                 if (entryTemplate != null)
                 {
                     RectTransform ert = entryTemplate.GetComponent<RectTransform>();
-                    ert.sizeDelta = new Vector2(0f, 58f);
+                    ert.sizeDelta = new Vector2(0f, 68f);
                     ert.localScale = Vector3.one;
 
                     LayoutElement le = entryTemplate.GetComponent<LayoutElement>() ?? entryTemplate.gameObject.AddComponent<LayoutElement>();
-                    le.preferredHeight = 58f;
-                    le.minHeight = 58f;
+                    le.preferredHeight = 68f;
+                    le.minHeight = 68f;
                     le.flexibleWidth = 1f;
 
                     if (entryTemplate.GetComponent<WorldEntryView>() == null)
@@ -813,7 +827,7 @@ namespace KaplaoGames.Editor
                         {
                             tmp.fontSize = 16f;
                             tmp.fontStyle = FontStyles.Bold;
-                            tmp.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                            tmp.color = KaplaoUiTheme.TokenTextPrimary;
                             tmp.alignment = TextAlignmentOptions.MidlineLeft;
                             tmp.raycastTarget = false;
                         }
@@ -831,7 +845,7 @@ namespace KaplaoGames.Editor
                         if (subtitle.TryGetComponent(out TextMeshProUGUI subTmp))
                         {
                             subTmp.fontSize = 12f;
-                            subTmp.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                            subTmp.color = KaplaoUiTheme.TokenTextMuted;
                             subTmp.alignment = TextAlignmentOptions.MidlineLeft;
                             subTmp.raycastTarget = false;
                         }
@@ -916,7 +930,7 @@ namespace KaplaoGames.Editor
                 srt.sizeDelta = new Vector2(840f, 700f);
                 srt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(settingsPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(settingsPanel.gameObject, true, false);
 
                 // Title
                 Transform title = settingsPanel.Find("Title");
@@ -925,7 +939,7 @@ namespace KaplaoGames.Editor
                 {
                     titleTmp.fontSize = 24f;
                     titleTmp.fontStyle = FontStyles.Bold;
-                    titleTmp.color = KaplaoUiTheme.Current.TextPrimary;
+                    titleTmp.color = KaplaoUiTheme.TokenTextPrimary;
                     titleTmp.alignment = TextAlignmentOptions.Center;
                     titleTmp.raycastTarget = false;
                 }
@@ -937,30 +951,48 @@ namespace KaplaoGames.Editor
                 SetAnchored(accountEmail, new Vector2(0f, 215f), new Vector2(500f, 22f));
                 if (accountEmail != null && accountEmail.TryGetComponent(out TextMeshProUGUI emailTmp))
                 {
-                    emailTmp.fontSize = 13f;
+                    emailTmp.fontSize = 12f;
                     emailTmp.alignment = TextAlignmentOptions.Center;
-                    emailTmp.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                    emailTmp.color = KaplaoUiTheme.TokenTextMuted;
                     emailTmp.raycastTarget = false;
                 }
 
                 SetAnchored(settingsPanel.Find("SignInButton"), new Vector2(0f, 175f), new Vector2(160f, 34f));
                 SetAnchored(settingsPanel.Find("SignOutButton"), new Vector2(0f, 175f), new Vector2(160f, 34f));
                 StyleButtonIfExists(settingsPanel, "SignInButton", KaplaoButtonVariant.Primary);
-                StyleButtonIfExists(settingsPanel, "SignOutButton", KaplaoButtonVariant.Ghost);
+                StyleButtonIfExists(settingsPanel, "SignOutButton", KaplaoButtonVariant.Danger);
 
                 // Section 2: Runner Skin
-                Transform skinLabel = settingsPanel.Find("SkinLabel");
-                SetAnchored(skinLabel, new Vector2(0f, 146f), new Vector2(200f, 22f));
-                if (skinLabel != null && skinLabel.TryGetComponent(out TextMeshProUGUI skinLblTmp))
+                Transform skinRow = settingsPanel.Find("SkinRow");
+                Transform skinLabel = settingsPanel.Find("SkinLabel") ?? (skinRow != null ? skinRow.Find("SkinLabel") : null);
+                if (skinLabel != null)
                 {
-                    skinLblTmp.alignment = TextAlignmentOptions.Center;
-                    skinLblTmp.fontSize = 14f;
-                    skinLblTmp.fontStyle = FontStyles.Bold;
-                    skinLblTmp.color = new Color(0xCB / 255f, 0xD5 / 255f, 0xE1 / 255f, 1f); // #CBD5E1
-                    skinLblTmp.raycastTarget = false;
+                    if (skinLabel.parent != settingsPanel)
+                        skinLabel.SetParent(settingsPanel, false);
+
+                    Toggle accidentalToggle = skinLabel.GetComponent<Toggle>();
+                    if (accidentalToggle != null) UnityEngine.Object.DestroyImmediate(accidentalToggle);
+                    KaplaoSkinCardHover accidentalHover = skinLabel.GetComponent<KaplaoSkinCardHover>();
+                    if (accidentalHover != null) UnityEngine.Object.DestroyImmediate(accidentalHover);
+                    LayoutElement accidentalLe = skinLabel.GetComponent<LayoutElement>();
+                    if (accidentalLe != null) UnityEngine.Object.DestroyImmediate(accidentalLe);
+                    Image accidentalImg = skinLabel.GetComponent<Image>();
+                    if (accidentalImg != null) UnityEngine.Object.DestroyImmediate(accidentalImg);
+                    KaplaoUiStyler.DestroyChildIfExists(skinLabel, "UI_Border");
+                    KaplaoUiStyler.DestroyChildIfExists(skinLabel, "Checkmark");
+                    KaplaoUiStyler.DestroyChildIfExists(skinLabel, "Preview");
+
+                    SetAnchored(skinLabel, new Vector2(0f, 152f), new Vector2(220f, 24f));
+                    if (skinLabel.TryGetComponent(out TextMeshProUGUI skinLblTmp))
+                    {
+                        skinLblTmp.alignment = TextAlignmentOptions.Center;
+                        skinLblTmp.fontSize = 14f;
+                        skinLblTmp.fontStyle = FontStyles.Bold;
+                        skinLblTmp.color = KaplaoUiTheme.TokenTextPrimary;
+                        skinLblTmp.raycastTarget = false;
+                    }
                 }
 
-                Transform skinRow = settingsPanel.Find("SkinRow");
                 if (skinRow != null)
                 {
                     SetAnchored(skinRow, new Vector2(0f, 108f), new Vector2(760f, 60f));
@@ -1001,20 +1033,20 @@ namespace KaplaoGames.Editor
                         // Card background
                         if (child.TryGetComponent(out Image bgImg))
                         {
-                            bgImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                            bgImg.sprite = KaplaoUiSprites.Rect(2);
                             bgImg.type = Image.Type.Sliced;
-                            bgImg.pixelsPerUnitMultiplier = 14f / 10f;
-                            bgImg.color = new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 1f); // #172036
+                            bgImg.pixelsPerUnitMultiplier = 1f;
+                            bgImg.color = KaplaoUiTheme.TokenBgVoid;
                         }
 
                         // Child Checkmark
                         Transform checkmark = child.Find("Checkmark");
                         if (checkmark != null && checkmark.TryGetComponent(out Image chkImg))
                         {
-                            chkImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                            chkImg.sprite = KaplaoUiSprites.Rect(2);
                             chkImg.type = Image.Type.Sliced;
-                            chkImg.pixelsPerUnitMultiplier = 14f / 10f;
-                            chkImg.color = new Color(0.22f, 0.74f, 0.97f, 0.35f);
+                            chkImg.pixelsPerUnitMultiplier = 1f;
+                            chkImg.color = new Color(KaplaoUiTheme.TokenAccentPrimary.r, KaplaoUiTheme.TokenAccentPrimary.g, KaplaoUiTheme.TokenAccentPrimary.b, 0.25f);
                         }
 
                         // Random Preview
@@ -1027,7 +1059,7 @@ namespace KaplaoGames.Editor
                             }
                             else if (prevImg.sprite == null)
                             {
-                                prevImg.sprite = KaplaoUiSprites.RoundedRect(8);
+                                prevImg.sprite = KaplaoUiSprites.Rect(2);
                                 prevImg.type = Image.Type.Sliced;
                             }
                         }
@@ -1062,7 +1094,7 @@ namespace KaplaoGames.Editor
                     if (warning.TryGetComponent(out TextMeshProUGUI warnTmp))
                     {
                         warnTmp.fontSize = 12f;
-                        warnTmp.color = new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 1f); // amber
+                        warnTmp.color = KaplaoUiTheme.RarityLegendary;
                         warnTmp.alignment = TextAlignmentOptions.Center;
                     }
                 }
@@ -1072,9 +1104,9 @@ namespace KaplaoGames.Editor
                 SetLabelAndControl(settingsPanel, "TransportLabel", "TransportDropdown", -225f, 34f);
                 SetLabelAndControl(settingsPanel, "PortLabel", "PortInput", -270f, 34f);
 
-                // Footer BackButton
+                // Footer BackButton (Secondary so SignInButton remains the single Primary CTA)
                 SetAnchored(settingsPanel.Find("BackButton"), new Vector2(0f, -315f), new Vector2(240f, 44f));
-                StyleButtonIfExists(settingsPanel, "BackButton", KaplaoButtonVariant.Primary);
+                StyleButtonIfExists(settingsPanel, "BackButton", KaplaoButtonVariant.Secondary);
             }
 
             // 4. NetworkPanel
@@ -1091,15 +1123,15 @@ namespace KaplaoGames.Editor
                 nrt.sizeDelta = new Vector2(780f, 620f);
                 nrt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(networkPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(networkPanel.gameObject, true, false);
 
                 Transform title = networkPanel.Find("Title");
                 SetAnchored(title, new Vector2(0f, 260f), new Vector2(400f, 36f));
                 if (title != null && title.TryGetComponent(out TextMeshProUGUI titleTmp))
                 {
-                    titleTmp.fontSize = 22f;
+                    titleTmp.fontSize = 24f;
                     titleTmp.fontStyle = FontStyles.Bold;
-                    titleTmp.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                    titleTmp.color = KaplaoUiTheme.TokenTextPrimary;
                     titleTmp.alignment = TextAlignmentOptions.Center;
                     titleTmp.raycastTarget = false;
                 }
@@ -1122,6 +1154,7 @@ namespace KaplaoGames.Editor
                     ScrollRect sr = scrollView.GetComponent<ScrollRect>();
                     if (sr != null)
                         KaplaoUiStyler.StyleScrollView(sr);
+                    KaplaoUiStyler.EnsureChildBorder(scrollView, 0, 2, KaplaoUiTheme.TokenInkBorder);
 
                     Transform viewport = scrollView.Find("Viewport");
                     if (viewport != null)
@@ -1137,8 +1170,8 @@ namespace KaplaoGames.Editor
                         if (content != null)
                         {
                             VerticalLayoutGroup layout = content.GetComponent<VerticalLayoutGroup>() ?? content.gameObject.AddComponent<VerticalLayoutGroup>();
-                            layout.spacing = 8f;
-                            layout.padding = new RectOffset(8, 8, 8, 8);
+                            layout.spacing = 6f;
+                            layout.padding = new RectOffset(6, 6, 6, 6);
                             layout.childAlignment = TextAnchor.UpperCenter;
                             layout.childControlWidth = true;
                             layout.childControlHeight = false;
@@ -1162,12 +1195,12 @@ namespace KaplaoGames.Editor
                 if (serverEntryTemplate != null)
                 {
                     RectTransform sert = serverEntryTemplate.GetComponent<RectTransform>();
-                    sert.sizeDelta = new Vector2(0f, 58f);
+                    sert.sizeDelta = new Vector2(0f, 68f);
                     sert.localScale = Vector3.one;
 
                     LayoutElement sle = serverEntryTemplate.GetComponent<LayoutElement>() ?? serverEntryTemplate.gameObject.AddComponent<LayoutElement>();
-                    sle.preferredHeight = 58f;
-                    sle.minHeight = 58f;
+                    sle.preferredHeight = 68f;
+                    sle.minHeight = 68f;
                     sle.flexibleWidth = 1f;
 
                     KaplaoUiStyler.StyleCardRow(serverEntryTemplate.gameObject, forceReplaceSprite: true);
@@ -1178,7 +1211,7 @@ namespace KaplaoGames.Editor
                 Transform ipInput = networkPanel.Find("IPInput") ?? networkPanel.Find("DirectIpInput") ?? networkPanel.Find("IpInput");
                 if (ipInput != null)
                 {
-                    SetAnchored(ipInput, new Vector2(-90f, -142f), new Vector2(430f, 38f));
+                    SetAnchored(ipInput, new Vector2(-102f, -142f), new Vector2(400f, 38f));
                     if (ipInput.TryGetComponent(out TMP_InputField inputField))
                         KaplaoUiStyler.StyleInputField(inputField);
                 }
@@ -1186,7 +1219,7 @@ namespace KaplaoGames.Editor
                 Transform connectBtn = networkPanel.Find("ConnectDirectlyButton");
                 if (connectBtn != null)
                 {
-                    SetAnchored(connectBtn, new Vector2(210f, -142f), new Vector2(150f, 38f));
+                    SetAnchored(connectBtn, new Vector2(198f, -142f), new Vector2(180f, 38f));
                     StyleButtonIfExists(networkPanel, "ConnectDirectlyButton", KaplaoButtonVariant.Primary);
                 }
 
@@ -1197,8 +1230,8 @@ namespace KaplaoGames.Editor
                     SetAnchored(statusText, new Vector2(0f, -195f), new Vector2(600f, 26f));
                     if (statusText.TryGetComponent(out TextMeshProUGUI stTmp))
                     {
-                        stTmp.fontSize = 13f;
-                        stTmp.color = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f);
+                        stTmp.fontSize = 12f;
+                        stTmp.color = KaplaoUiTheme.TokenAccentPrimary;
                         stTmp.alignment = TextAlignmentOptions.Center;
                         stTmp.raycastTarget = false;
                     }
@@ -1234,13 +1267,13 @@ namespace KaplaoGames.Editor
                 cwnRt.sizeDelta = new Vector2(460f, 260f);
                 cwnRt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(createWorldPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(createWorldPanel.gameObject, true, false);
 
                 Transform title = createWorldPanel.Find("Title");
                 SetAnchored(title, new Vector2(0f, 85f), new Vector2(400f, 36f));
                 if (title != null && title.TryGetComponent(out TextMeshProUGUI titleTmp))
                 {
-                    titleTmp.fontSize = 20f;
+                    titleTmp.fontSize = 24f;
                     titleTmp.fontStyle = FontStyles.Bold;
                     titleTmp.alignment = TextAlignmentOptions.Center;
                 }
@@ -1252,7 +1285,7 @@ namespace KaplaoGames.Editor
                 SetAnchored(createWorldPanel.Find("ContinueButton"), new Vector2(95f, -65f), new Vector2(170f, 40f));
 
                 StyleButtonIfExists(createWorldPanel, "ContinueButton", KaplaoButtonVariant.Primary);
-                StyleButtonIfExists(createWorldPanel, "BackButton", KaplaoButtonVariant.Ghost);
+                StyleButtonIfExists(createWorldPanel, "BackButton", KaplaoButtonVariant.Secondary);
             }
 
             // 6. NicknamePanel
@@ -1269,13 +1302,13 @@ namespace KaplaoGames.Editor
                 nnRt.sizeDelta = new Vector2(460f, 260f);
                 nnRt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(nicknamePanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(nicknamePanel.gameObject, true, false);
 
                 Transform title = nicknamePanel.Find("Title");
                 SetAnchored(title, new Vector2(0f, 85f), new Vector2(400f, 36f));
                 if (title != null && title.TryGetComponent(out TextMeshProUGUI titleTmp))
                 {
-                    titleTmp.fontSize = 20f;
+                    titleTmp.fontSize = 24f;
                     titleTmp.fontStyle = FontStyles.Bold;
                     titleTmp.alignment = TextAlignmentOptions.Center;
                 }
@@ -1287,7 +1320,7 @@ namespace KaplaoGames.Editor
                 SetAnchored(nicknamePanel.Find("ContinueButton"), new Vector2(95f, -65f), new Vector2(170f, 40f));
 
                 StyleButtonIfExists(nicknamePanel, "ContinueButton", KaplaoButtonVariant.Primary);
-                StyleButtonIfExists(nicknamePanel, "BackButton", KaplaoButtonVariant.Ghost);
+                StyleButtonIfExists(nicknamePanel, "BackButton", KaplaoButtonVariant.Secondary);
             }
 
             // 7. DeleteWorldConfirmPanel
@@ -1312,13 +1345,13 @@ namespace KaplaoGames.Editor
                 dRt.sizeDelta = new Vector2(460f, 240f);
                 dRt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(dialog.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(dialog.gameObject, true, false);
 
                 Transform title = dialog.Find("Title") ?? dialog.Find("Message");
                 SetAnchored(title, new Vector2(0f, 50f), new Vector2(400f, 60f));
                 if (title != null && title.TryGetComponent(out TextMeshProUGUI titleTmp))
                 {
-                    titleTmp.fontSize = 17f;
+                    titleTmp.fontSize = 16f;
                     titleTmp.alignment = TextAlignmentOptions.Center;
                 }
 
@@ -1326,7 +1359,7 @@ namespace KaplaoGames.Editor
                 SetAnchored(dialog.Find("ConfirmDeleteButton"), new Vector2(85f, -55f), new Vector2(160f, 40f));
 
                 StyleButtonIfExists(dialog, "ConfirmDeleteButton", KaplaoButtonVariant.Danger);
-                StyleButtonIfExists(dialog, "CancelButton", KaplaoButtonVariant.Ghost);
+                StyleButtonIfExists(dialog, "CancelButton", KaplaoButtonVariant.Secondary);
             }
 
             // 8. BrowseLevelsPanel
@@ -1342,7 +1375,7 @@ namespace KaplaoGames.Editor
                 bpRt.anchoredPosition = Vector2.zero;
                 bpRt.sizeDelta = new Vector2(780f, 650f);
                 bpRt.localScale = Vector3.one;
-                KaplaoUiStyler.StylePanel(browsePanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(browsePanel.gameObject, true, false);
 
                 Transform search = browsePanel.Find("BrowseSearchInput");
                 if (search != null)
@@ -1370,8 +1403,9 @@ namespace KaplaoGames.Editor
                     ScrollRect sr = browseScroll.GetComponent<ScrollRect>();
                     if (sr != null)
                         KaplaoUiStyler.StyleScrollView(sr);
+                    KaplaoUiStyler.EnsureChildBorder(browseScroll, 0, 2, KaplaoUiTheme.TokenInkBorder);
 
-                    Transform viewport = browseScroll.Find("Viewport") ?? browseScroll;
+                    Transform viewport = browseScroll.Find("Viewport");
                     if (viewport != null)
                     {
                         EnsureRectMask2D(viewport.gameObject);
@@ -1389,8 +1423,8 @@ namespace KaplaoGames.Editor
                         if (oldGrid != null) UnityEngine.Object.DestroyImmediate(oldGrid);
 
                         VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>() ?? content.gameObject.AddComponent<VerticalLayoutGroup>();
-                        vlg.spacing = 8f;
-                        vlg.padding = new RectOffset(8, 8, 8, 8);
+                        vlg.spacing = 6f;
+                        vlg.padding = new RectOffset(6, 6, 6, 6);
                         vlg.childAlignment = TextAnchor.UpperCenter;
                         vlg.childControlWidth = true;
                         vlg.childControlHeight = false;
@@ -1412,11 +1446,11 @@ namespace KaplaoGames.Editor
                         if (entryTemplate != null)
                         {
                             RectTransform entryRt = entryTemplate.GetComponent<RectTransform>();
-                            entryRt.sizeDelta = new Vector2(0f, 76f);
+                            entryRt.sizeDelta = new Vector2(0f, 72f);
                             entryRt.localScale = Vector3.one;
                             LayoutElement entryLe = entryTemplate.GetComponent<LayoutElement>() ?? entryTemplate.gameObject.AddComponent<LayoutElement>();
-                            entryLe.minHeight = 76f;
-                            entryLe.preferredHeight = 76f;
+                            entryLe.minHeight = 72f;
+                            entryLe.preferredHeight = 72f;
                             entryLe.flexibleHeight = 0f;
 
                             KaplaoUiStyler.StyleCardRow(entryTemplate.gameObject, forceReplaceSprite: true);
@@ -1425,15 +1459,15 @@ namespace KaplaoGames.Editor
                             if (title != null && title.TryGetComponent(out TextMeshProUGUI titleTmp))
                             {
                                 titleTmp.fontStyle = FontStyles.Bold;
-                                titleTmp.fontSize = 18f;
-                                titleTmp.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                                titleTmp.fontSize = 16f;
+                                titleTmp.color = KaplaoUiTheme.TokenTextPrimary;
                             }
 
                             Transform author = entryTemplate.Find("Author");
                             if (author != null && author.TryGetComponent(out TextMeshProUGUI authorTmp))
                             {
-                                authorTmp.fontSize = 13.5f;
-                                authorTmp.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                                authorTmp.fontSize = 12f;
+                                authorTmp.color = KaplaoUiTheme.TokenTextMuted;
                             }
                         }
                     }
@@ -1451,20 +1485,18 @@ namespace KaplaoGames.Editor
 
                     if (progressRoot.TryGetComponent(out Image prTrack))
                     {
-                        prTrack.sprite = KaplaoUiSprites.RoundedRect(13);
+                        prTrack.sprite = KaplaoUiSprites.Rect(0);
                         prTrack.type = Image.Type.Sliced;
-                        prTrack.pixelsPerUnitMultiplier = 14f / 13f;
-                        prTrack.color = new Color(0.04f, 0.06f, 0.11f, 1f); // #0A0F1C
+                        prTrack.color = KaplaoUiTheme.TokenBgVoid;
                     }
 
                     Transform fillArea = progressRoot.Find("Fill Area") ?? progressRoot.Find("FillArea");
                     Transform fill = fillArea != null ? fillArea.Find("Fill") : progressRoot.Find("Fill");
                     if (fill != null && fill.TryGetComponent(out Image fillImg))
                     {
-                        fillImg.sprite = KaplaoUiSprites.RoundedRect(12);
+                        fillImg.sprite = KaplaoUiSprites.Rect(0);
                         fillImg.type = Image.Type.Sliced;
-                        fillImg.pixelsPerUnitMultiplier = 14f / 12f;
-                        fillImg.color = new Color(0.22f, 0.74f, 0.97f, 1f); // #38BDF8
+                        fillImg.color = KaplaoUiTheme.TokenAccentPrimary;
                     }
 
                     Transform pct = progressRoot.Find("BrowseProgressLabel") ?? progressRoot.Find("ProgressLabel");
@@ -1477,9 +1509,9 @@ namespace KaplaoGames.Editor
                         pctRt.offsetMax = Vector2.zero;
                         if (pct.TryGetComponent(out TextMeshProUGUI pctTmp))
                         {
-                            pctTmp.fontSize = 13f;
+                            pctTmp.fontSize = 12f;
                             pctTmp.fontStyle = FontStyles.Bold;
-                            pctTmp.color = Color.white;
+                            pctTmp.color = KaplaoUiTheme.TokenTextPrimary;
                             pctTmp.alignment = TextAlignmentOptions.Center;
                             pctTmp.raycastTarget = false;
                         }
@@ -1494,14 +1526,14 @@ namespace KaplaoGames.Editor
                     SetAnchored(statusLbl, new Vector2(0f, -148f), new Vector2(600f, 24f));
                     if (statusLbl.TryGetComponent(out TextMeshProUGUI stmp))
                     {
-                        stmp.fontSize = 13f;
-                        stmp.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+                        stmp.fontSize = 12f;
+                        stmp.color = KaplaoUiTheme.TokenTextMuted;
                         stmp.alignment = TextAlignmentOptions.Center;
                         stmp.raycastTarget = false;
                     }
                 }
 
-                StyleButtonIfExists(browsePanel, "BrowsePlayButton", KaplaoButtonVariant.Success);
+                StyleButtonIfExists(browsePanel, "BrowsePlayButton", KaplaoButtonVariant.Primary);
                 StyleButtonIfExists(browsePanel, "BrowseCopyButton", KaplaoButtonVariant.Secondary);
                 StyleButtonIfExists(browsePanel, "BrowseDeleteFromServersButton", KaplaoButtonVariant.Danger);
                 StyleButtonIfExists(browsePanel, "BrowseBackButton", KaplaoButtonVariant.Secondary);
@@ -1510,9 +1542,17 @@ namespace KaplaoGames.Editor
                 if (delConfirm != null)
                 {
                     StripRobloxStyleRectAndResetScale(delConfirm);
-                    KaplaoUiStyler.StylePanel(delConfirm.gameObject, true, true);
+                    KaplaoUiStyler.StylePanel(delConfirm.gameObject, true, false);
                     StyleButtonIfExists(delConfirm, "BrowseDeleteConfirmButton", KaplaoButtonVariant.Danger);
-                    StyleButtonIfExists(delConfirm, "BrowseDeleteCancelButton", KaplaoButtonVariant.Ghost);
+                    StyleButtonIfExists(delConfirm, "BrowseDeleteCancelButton", KaplaoButtonVariant.Secondary);
+                }
+
+                Transform legacyDel = browsePanel.Find("DeletePanel");
+                if (legacyDel != null)
+                {
+                    StripRobloxStyleRectAndResetScale(legacyDel);
+                    KaplaoUiStyler.StylePanel(legacyDel.gameObject, true, false);
+                    legacyDel.gameObject.SetActive(false);
                 }
             }
 
@@ -1521,6 +1561,9 @@ namespace KaplaoGames.Editor
             if (shopPanel != null)
             {
                 StripRobloxStyleRectAndResetScale(shopPanel);
+                TMP_FontAsset menuFont = ResolveUnifiedMenuFont(canvas);
+                if (menuFont != null)
+                    ApplyFontRecursive(shopPanel, menuFont);
 
                 RectTransform spRt = shopPanel.GetComponent<RectTransform>();
                 spRt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -1530,25 +1573,40 @@ namespace KaplaoGames.Editor
                 spRt.sizeDelta = new Vector2(820f, 650f);
                 spRt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(shopPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(shopPanel.gameObject, true, false);
 
                 Transform header = shopPanel.Find("Header");
                 if (header != null)
                 {
+                    Transform shopTitle = header.Find("Title");
+                    if (shopTitle != null && shopTitle.TryGetComponent(out TextMeshProUGUI stTmp))
+                    {
+                        stTmp.fontSize = 24f;
+                        stTmp.fontStyle = FontStyles.Bold;
+                        stTmp.color = KaplaoUiTheme.TokenTextPrimary;
+                    }
+
                     Transform pill = header.Find("BalancePill");
                     if (pill != null)
                     {
                         if (pill.TryGetComponent(out Image pillImg))
                         {
-                            pillImg.sprite = KaplaoUiSprites.Pill();
+                            pillImg.sprite = KaplaoUiSprites.Rect(0);
                             pillImg.type = Image.Type.Sliced;
-                            pillImg.color = new Color(0x2A / 255f, 0x1F / 255f, 0x0A / 255f, 0.96f);
+                            pillImg.color = KaplaoUiTheme.TokenAccentPrimary;
                             pillImg.raycastTarget = false;
                         }
-                        KaplaoUiStyler.EnsureChildBorder(pill, 14, 1, new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 0.8f));
+                        KaplaoUiStyler.EnsureChildBorder(pill, 0, 2, KaplaoUiTheme.TokenInkBorder);
+                        Transform balTxt = pill.Find("BalanceText");
+                        if (balTxt != null && balTxt.TryGetComponent(out TextMeshProUGUI balTmp))
+                        {
+                            balTmp.fontSize = 14f;
+                            balTmp.fontStyle = FontStyles.Bold;
+                            balTmp.color = KaplaoUiTheme.TokenTextOnAccent;
+                        }
                     }
                     StyleButtonIfExists(header, "RefreshButton", KaplaoButtonVariant.Secondary);
-                    StyleButtonIfExists(header, "CloseButton", KaplaoButtonVariant.Ghost);
+                    StyleButtonIfExists(header, "CloseButton", KaplaoButtonVariant.Danger);
                 }
 
                 Transform tabsRow = shopPanel.Find("TabsRow");
@@ -1563,16 +1621,29 @@ namespace KaplaoGames.Editor
                             Vector2.zero,
                             new Vector2(180f, 40f),
                             new Vector2(0.5f, 0.5f));
-                        TextMeshProUGUI refTmp = tabsRow.Find("TabShopButton/Text")?.GetComponent<TextMeshProUGUI>() ??
-                                                 shopPanel.Find("Header/BalancePill/BalanceText")?.GetComponent<TextMeshProUGUI>();
-                        TextMeshProUGUI mktTmp = mktBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
-                        if (refTmp != null && refTmp.font != null && mktTmp != null)
-                            mktTmp.font = refTmp.font;
+                        if (menuFont != null)
+                            ApplyFontRecursive(mktBtn.transform, menuFont);
                     }
                     StyleButtonIfExists(tabsRow, "TabShopButton", KaplaoButtonVariant.Primary);
                     StyleButtonIfExists(tabsRow, "TabInventoryButton", KaplaoButtonVariant.Secondary);
                     StyleButtonIfExists(tabsRow, "TabRewardsButton", KaplaoButtonVariant.Secondary);
                     StyleButtonIfExists(tabsRow, "TabMarketButton", KaplaoButtonVariant.Secondary);
+
+                    string[] tabNames = { "TabShopButton", "TabInventoryButton", "TabRewardsButton", "TabMarketButton" };
+                    for (int t = 0; t < tabNames.Length; t++)
+                    {
+                        Transform tabT = tabsRow.Find(tabNames[t]);
+                        if (tabT != null)
+                        {
+                            TextMeshProUGUI tabTmp = tabT.GetComponentInChildren<TextMeshProUGUI>(true);
+                            if (tabTmp != null)
+                            {
+                                tabTmp.fontSize = 15f;
+                                tabTmp.fontSizeMin = 12f;
+                                tabTmp.fontSizeMax = 15f;
+                            }
+                        }
+                    }
                 }
 
                 Transform shopScroll = shopPanel.Find("ShopScrollView");
@@ -1580,10 +1651,11 @@ namespace KaplaoGames.Editor
                 {
                     if (shopScroll.TryGetComponent(out Image svBg))
                     {
-                        svBg.sprite = KaplaoUiSprites.RoundedRect(12);
+                        svBg.sprite = KaplaoUiSprites.Rect(0);
                         svBg.type = Image.Type.Sliced;
-                        svBg.color = new Color(0x0B / 255f, 0x11 / 255f, 0x20 / 255f, 0.72f);
+                        svBg.color = KaplaoUiTheme.TokenBgVoid;
                     }
+                    KaplaoUiStyler.EnsureChildBorder(shopScroll, 0, 2, KaplaoUiTheme.TokenInkBorder);
                     if (shopScroll.TryGetComponent(out ScrollRect sr))
                     {
                         KaplaoUiStyler.StyleScrollView(sr);
@@ -1591,7 +1663,15 @@ namespace KaplaoGames.Editor
                     }
                     Transform vp = shopScroll.Find("Viewport");
                     if (vp != null)
+                    {
                         EnsureRectMask2D(vp.gameObject);
+                        Transform content = vp.Find("Content");
+                        if (content != null && content.TryGetComponent(out VerticalLayoutGroup contentVlg))
+                        {
+                            contentVlg.spacing = 6f;
+                            contentVlg.padding = new RectOffset(6, 6, 6, 6);
+                        }
+                    }
                 }
 
                 Transform guestPanel = shopPanel.Find("GuestNoticePanel");
@@ -1641,16 +1721,16 @@ namespace KaplaoGames.Editor
                     vlg.childControlHeight = false;
                     vlg.childForceExpandWidth = true;
                     vlg.childForceExpandHeight = false;
-                    vlg.spacing = 10f;
+                    vlg.spacing = 12f;
                     vlg.padding = new RectOffset(24, 24, 24, 24);
 
                     ContentSizeFitter csf = pausePanel.GetComponent<ContentSizeFitter>() ?? pausePanel.gameObject.AddComponent<ContentSizeFitter>();
                     csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
                     csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-                    KaplaoUiStyler.StylePanel(pausePanel.gameObject, true, true);
+                    KaplaoUiStyler.StylePanel(pausePanel.gameObject, true, false);
 
-                    // Ensure informative header with world name and LAN status pill
+                    // Ensure informative header with world name and LAN status tag
                     EnsurePauseHeader(pausePanel);
 
                     PauseMenuUI pauseUi = pauseRoot.GetComponent<PauseMenuUI>() ?? canvas.GetComponentInChildren<PauseMenuUI>(true);
@@ -1683,32 +1763,45 @@ namespace KaplaoGames.Editor
                 Transform saveSuccess = pauseRoot.Find("SaveSuccessPanel");
                 if (saveSuccess != null)
                 {
-                    KaplaoUiStyler.StylePanel(saveSuccess.gameObject, true, true);
-                    StyleButtonIfExists(saveSuccess, "CloseButton", KaplaoButtonVariant.Ghost);
+                    KaplaoUiStyler.StylePanel(saveSuccess.gameObject, true, false);
+                    StyleButtonIfExists(saveSuccess, "CloseButton", KaplaoButtonVariant.Secondary);
                 }
 
                 Transform exitConfirm = pauseRoot.Find("ExitWithoutSavePanel");
                 if (exitConfirm != null)
                 {
-                    KaplaoUiStyler.StylePanel(exitConfirm.gameObject, true, true);
+                    StripRobloxStyleRectAndResetScale(exitConfirm);
+                    RectTransform ert = exitConfirm.GetComponent<RectTransform>();
+                    if (ert != null)
+                    {
+                        ert.anchorMin = new Vector2(0.5f, 0.5f);
+                        ert.anchorMax = new Vector2(0.5f, 0.5f);
+                        ert.pivot = new Vector2(0.5f, 0.5f);
+                        ert.anchoredPosition = Vector2.zero;
+                        ert.sizeDelta = new Vector2(440f, 200f);
+                        ert.localScale = Vector3.one;
+                    }
+                    KaplaoUiStyler.StylePanel(exitConfirm.gameObject, true, false);
+                    SetAnchored(exitConfirm.Find("ConfirmExitButton"), new Vector2(-86f, -48f), new Vector2(150f, 40f));
+                    SetAnchored(exitConfirm.Find("CancelButton"), new Vector2(86f, -48f), new Vector2(130f, 40f));
                     StyleButtonIfExists(exitConfirm, "ConfirmExitButton", KaplaoButtonVariant.Danger);
-                    StyleButtonIfExists(exitConfirm, "CancelButton", KaplaoButtonVariant.Ghost);
+                    StyleButtonIfExists(exitConfirm, "CancelButton", KaplaoButtonVariant.Secondary);
                 }
 
                 Transform lanPanel = pauseRoot.Find("OpenToLanPanel");
                 if (lanPanel != null)
                 {
-                    KaplaoUiStyler.StylePanel(lanPanel.gameObject, true, true);
+                    KaplaoUiStyler.StylePanel(lanPanel.gameObject, true, false);
                     StyleButtonIfExists(lanPanel, "ContinueButton", KaplaoButtonVariant.Primary);
-                    StyleButtonIfExists(lanPanel, "CancelButton", KaplaoButtonVariant.Ghost);
+                    StyleButtonIfExists(lanPanel, "CancelButton", KaplaoButtonVariant.Secondary);
                 }
 
                 Transform publishPanel = pauseRoot.Find("PublishLevelPanel");
                 if (publishPanel != null)
                 {
-                    KaplaoUiStyler.StylePanel(publishPanel.gameObject, true, true);
+                    KaplaoUiStyler.StylePanel(publishPanel.gameObject, true, false);
                     StyleButtonIfExists(publishPanel, "PublishConfirmButton", KaplaoButtonVariant.Primary);
-                    StyleButtonIfExists(publishPanel, "PublishCancelButton", KaplaoButtonVariant.Ghost);
+                    StyleButtonIfExists(publishPanel, "PublishCancelButton", KaplaoButtonVariant.Secondary);
                 }
             }
 
@@ -1740,14 +1833,14 @@ namespace KaplaoGames.Editor
                     vlg.childControlHeight = false;
                     vlg.childForceExpandWidth = true;
                     vlg.childForceExpandHeight = false;
-                    vlg.spacing = 10f;
+                    vlg.spacing = 12f;
                     vlg.padding = new RectOffset(24, 24, 24, 24);
 
                     ContentSizeFitter csf = runnerPanel.GetComponent<ContentSizeFitter>() ?? runnerPanel.gameObject.AddComponent<ContentSizeFitter>();
                     csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
                     csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-                    KaplaoUiStyler.StylePanel(runnerPanel.gameObject, true, true);
+                    KaplaoUiStyler.StylePanel(runnerPanel.gameObject, true, false);
 
                     StyleMenuButtonWithLayout(runnerPanel, "ResumeButton", KaplaoButtonVariant.Primary, 280f, 42f);
                     StyleMenuButtonWithLayout(runnerPanel, "ExitButton", KaplaoButtonVariant.Danger, 280f, 42f);
@@ -1776,20 +1869,20 @@ namespace KaplaoGames.Editor
             }
 
             RectTransform hrt = header.GetComponent<RectTransform>();
-            hrt.sizeDelta = new Vector2(290f, 64f);
+            hrt.sizeDelta = new Vector2(290f, 72f);
             hrt.localScale = Vector3.one;
 
             LayoutElement hle = header.GetComponent<LayoutElement>() ?? header.gameObject.AddComponent<LayoutElement>();
-            hle.minHeight = 64f;
-            hle.preferredHeight = 64f;
+            hle.minHeight = 72f;
+            hle.preferredHeight = 72f;
             hle.flexibleWidth = 1f;
 
             VerticalLayoutGroup vlg = header.GetComponent<VerticalLayoutGroup>() ?? header.gameObject.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 6f;
-            vlg.padding = new RectOffset(4, 4, 2, 6);
+            vlg.padding = new RectOffset(4, 4, 2, 8);
             vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
+            vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
@@ -1808,25 +1901,27 @@ namespace KaplaoGames.Editor
             wnl.SetSiblingIndex(0);
 
             LayoutElement wnLe = wnl.GetComponent<LayoutElement>() ?? wnl.gameObject.AddComponent<LayoutElement>();
+            wnLe.minHeight = 26f;
             wnLe.preferredHeight = 26f;
             wnLe.flexibleWidth = 1f;
 
             RectTransform wnRt = wnl.GetComponent<RectTransform>();
+            wnRt.sizeDelta = new Vector2(280f, 26f);
             wnRt.localScale = Vector3.one;
             if (wnl.TryGetComponent(out TextMeshProUGUI wnTmp))
             {
                 wnTmp.fontSize = 18f;
                 wnTmp.fontStyle = FontStyles.Bold;
-                wnTmp.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+                wnTmp.color = KaplaoUiTheme.TokenTextPrimary;
                 wnTmp.alignment = TextAlignmentOptions.Center;
                 wnTmp.overflowMode = TextOverflowModes.Ellipsis;
-                wnTmp.enableWordWrapping = false;
+                wnTmp.textWrappingMode = TextWrappingModes.NoWrap;
                 wnTmp.raycastTarget = false;
                 if (string.IsNullOrEmpty(wnTmp.text))
                     wnTmp.text = "World";
             }
 
-            // StatusPill
+            // StatusTag (sharp 0px rectangle, #111113 + 2px black border)
             Transform pill = header.Find("StatusPill");
             if (pill == null)
             {
@@ -1839,23 +1934,23 @@ namespace KaplaoGames.Editor
             LayoutElement pillLe = pill.GetComponent<LayoutElement>() ?? pill.gameObject.AddComponent<LayoutElement>();
             pillLe.minWidth = 170f;
             pillLe.preferredWidth = 170f;
-            pillLe.minHeight = 24f;
-            pillLe.preferredHeight = 24f;
+            pillLe.minHeight = 26f;
+            pillLe.preferredHeight = 26f;
             pillLe.flexibleWidth = 0f;
 
             RectTransform pillRt = pill.GetComponent<RectTransform>();
-            pillRt.sizeDelta = new Vector2(170f, 24f);
+            pillRt.sizeDelta = new Vector2(170f, 26f);
             pillRt.localScale = Vector3.one;
 
             if (pill.TryGetComponent(out Image pillImg))
             {
-                pillImg.sprite = KaplaoUiSprites.RoundedRect(12);
+                pillImg.sprite = KaplaoUiSprites.Rect(0);
                 pillImg.type = Image.Type.Sliced;
-                pillImg.pixelsPerUnitMultiplier = 14f / 12f;
-                pillImg.color = new Color(0x0B / 255f, 0x13 / 255f, 0x24 / 255f, 0.95f);
+                pillImg.pixelsPerUnitMultiplier = 1f;
+                pillImg.color = KaplaoUiTheme.TokenBgVoid;
             }
 
-            KaplaoUiStyler.EnsureChildBorder(pill, 12, 1, new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 0.8f));
+            KaplaoUiStyler.EnsureChildBorder(pill, 0, 2, KaplaoUiTheme.TokenInkBorder);
 
             // StatusText
             Transform oldSl = pill.Find("StatusLabel");
@@ -1879,7 +1974,7 @@ namespace KaplaoGames.Editor
             {
                 slTmp.fontSize = 12f;
                 slTmp.fontStyle = FontStyles.Bold;
-                slTmp.color = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f);
+                slTmp.color = KaplaoUiTheme.TokenAccentPrimary;
                 slTmp.alignment = TextAlignmentOptions.Center;
                 slTmp.raycastTarget = false;
                 if (string.IsNullOrEmpty(slTmp.text))
@@ -1892,7 +1987,7 @@ namespace KaplaoGames.Editor
             Transform hostPanel = canvas.transform.Find("PausePlayerListPanel") ?? canvas.transform.Find("HostModerationPanel");
             if (hostPanel != null)
             {
-                KaplaoUiStyler.StylePanel(hostPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(hostPanel.gameObject, true, false);
                 StyleButtonIfExists(hostPanel, "ModerateChatButton", KaplaoButtonVariant.Primary);
             }
 
@@ -1910,11 +2005,11 @@ namespace KaplaoGames.Editor
                 bprt.sizeDelta = new Vector2(300f, 480f);
                 bprt.localScale = Vector3.one;
 
-                KaplaoUiStyler.StylePanel(bannedPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(bannedPanel.gameObject, true, false);
                 if (bannedPanel.TryGetComponent(out Image bpImg))
                 {
-                    bpImg.sprite = KaplaoUiSprites.RoundedRect(16);
-                    bpImg.color = KaplaoUiTheme.Current.SurfacePrimary;
+                    bpImg.sprite = KaplaoUiSprites.Rect(4);
+                    bpImg.color = KaplaoUiTheme.TokenSurfacePanel;
                 }
 
                 Transform title = bannedPanel.Find("Title");
@@ -1932,9 +2027,9 @@ namespace KaplaoGames.Editor
                     }
                     if (title.TryGetComponent(out TextMeshProUGUI titleTmp))
                     {
-                        titleTmp.fontSize = 20f;
+                        titleTmp.fontSize = 24f;
                         titleTmp.fontStyle = FontStyles.Bold;
-                        titleTmp.color = KaplaoUiTheme.Current.TextPrimary;
+                        titleTmp.color = KaplaoUiTheme.TokenTextPrimary;
                         titleTmp.alignment = TextAlignmentOptions.Center;
                         titleTmp.raycastTarget = false;
                     }
@@ -1956,11 +2051,12 @@ namespace KaplaoGames.Editor
                     }
                     if (scroll.TryGetComponent(out Image sImg))
                     {
-                        sImg.sprite = KaplaoUiSprites.RoundedRect(10);
+                        sImg.sprite = KaplaoUiSprites.Rect(0);
                         sImg.type = Image.Type.Sliced;
-                        sImg.pixelsPerUnitMultiplier = 14f / 10f;
-                        sImg.color = new Color(0.043f, 0.067f, 0.125f, 0.85f); // #0B1120 alpha 0.85
+                        sImg.pixelsPerUnitMultiplier = 1f;
+                        sImg.color = KaplaoUiTheme.TokenBgVoid;
                     }
+                    KaplaoUiStyler.EnsureChildBorder(scroll, 0, 2, KaplaoUiTheme.TokenInkBorder);
                     Transform viewport = scroll.Find("Viewport");
                     if (viewport != null)
                     {
@@ -1969,13 +2065,19 @@ namespace KaplaoGames.Editor
                         RectTransform vprt = viewport.GetComponent<RectTransform>();
                         if (vprt != null)
                         {
-                            vprt.offsetMin = new Vector2(6f, 6f);
-                            vprt.offsetMax = new Vector2(-6f, -6f);
+                            vprt.offsetMin = new Vector2(0f, 0f);
+                            vprt.offsetMax = new Vector2(0f, 0f);
                         }
                         if (viewport.TryGetComponent(out Image vpImg))
                         {
                             vpImg.color = Color.clear;
                             vpImg.raycastTarget = false;
+                        }
+                        Transform content = viewport.Find("Content");
+                        if (content != null && content.TryGetComponent(out VerticalLayoutGroup bVlg))
+                        {
+                            bVlg.spacing = 0f;
+                            bVlg.padding = new RectOffset(0, 0, 0, 0);
                         }
                     }
                 }
@@ -1986,9 +2088,9 @@ namespace KaplaoGames.Editor
             Transform modPanel = canvas.transform.Find("ModeratorModerationPanel");
             if (modPanel != null)
             {
-                KaplaoUiStyler.StylePanel(modPanel.gameObject, true, true);
+                KaplaoUiStyler.StylePanel(modPanel.gameObject, true, false);
                 StyleButtonIfExists(modPanel, "AcceptButton", KaplaoButtonVariant.Success);
-                StyleButtonIfExists(modPanel, "RejectButton", KaplaoButtonVariant.Ghost);
+                StyleButtonIfExists(modPanel, "RejectButton", KaplaoButtonVariant.Secondary);
                 StyleButtonIfExists(modPanel, "KickButton", KaplaoButtonVariant.Danger);
                 StyleButtonIfExists(modPanel, "BanButton", KaplaoButtonVariant.Danger);
             }
@@ -2032,10 +2134,39 @@ namespace KaplaoGames.Editor
             Transform createMode = canvas.transform.Find("CreateModeUI");
             if (createMode == null) return;
 
-            StyleButtonIfExists(createMode, "UsualModeButton", KaplaoButtonVariant.Secondary);
-            StyleButtonIfExists(createMode, "CreateModeButton", KaplaoButtonVariant.Primary);
-            StyleButtonIfExists(createMode, "CodeModeButton", KaplaoButtonVariant.Secondary);
-            StyleButtonIfExists(createMode, "CreateSettingsButton", KaplaoButtonVariant.Secondary);
+            string[] modeNames = { "UsualModeButton", "CreateModeButton", "CodeModeButton" };
+            KaplaoButtonVariant[] modeVariants = { KaplaoButtonVariant.Secondary, KaplaoButtonVariant.Primary, KaplaoButtonVariant.Secondary };
+            float[] modeX = { -200f, 0f, 200f };
+            for (int i = 0; i < modeNames.Length; i++)
+            {
+                Transform modeT = createMode.Find(modeNames[i]);
+                if (modeT == null) continue;
+                RectTransform mrt = modeT.GetComponent<RectTransform>();
+                if (mrt != null)
+                {
+                    mrt.anchorMin = new Vector2(0.5f, 1f);
+                    mrt.anchorMax = new Vector2(0.5f, 1f);
+                    mrt.pivot = new Vector2(0.5f, 0.5f);
+                    mrt.anchoredPosition = new Vector2(modeX[i], -34f);
+                    mrt.sizeDelta = new Vector2(150f, 50f);
+                    mrt.localScale = Vector3.one;
+                }
+                StyleButtonIfExists(createMode, modeNames[i], modeVariants[i]);
+                TextMeshProUGUI mTmp = modeT.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (mTmp != null)
+                {
+                    mTmp.fontSize = 16f;
+                    mTmp.fontSizeMin = 13f;
+                    mTmp.fontSizeMax = 16f;
+                    mTmp.fontStyle = FontStyles.Bold;
+                }
+            }
+
+            // Right-edge Create HUD stack (12px clean gaps below NetworkPingDisplay and HostSettingsUI)
+            ConfigureRightHudButton(createMode, "CreateSettingsButton", -124f, 40f);
+            ConfigureRightHudButton(canvas.transform, "ViewSoundsButton", -176f, 38f);
+            ConfigureRightHudButton(canvas.transform, "ImportPngButton", -226f, 38f);
+            ConfigureRightHudButton(canvas.transform, "ImportTextureButton", -276f, 38f);
 
             Transform toolbar = createMode.Find("SelectionToolbar");
             if (toolbar != null)
@@ -2050,7 +2181,7 @@ namespace KaplaoGames.Editor
             {
                 RectTransform rt = settingsPanel.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(440f, 480f);
-                KaplaoUiStyler.StylePanel(settingsPanel.gameObject, true, true, forceReplaceSprite: true);
+                KaplaoUiStyler.StylePanel(settingsPanel.gameObject, true, false, forceReplaceSprite: true);
                 StyleButtonIfExists(settingsPanel, "ApplyTransformButton", KaplaoButtonVariant.Success);
                 StyleButtonIfExists(settingsPanel, "SettingsCloseButton", KaplaoButtonVariant.Secondary);
                 AdjustToggleMargins(settingsPanel, 440f);
@@ -2062,7 +2193,7 @@ namespace KaplaoGames.Editor
             {
                 RectTransform rt = createSettings.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(380f, 620f);
-                KaplaoUiStyler.StylePanel(createSettings.gameObject, true, true, forceReplaceSprite: true);
+                KaplaoUiStyler.StylePanel(createSettings.gameObject, true, false, forceReplaceSprite: true);
                 StyleButtonIfExists(createSettings, "CreateSettingsSaveButton", KaplaoButtonVariant.Success);
                 StyleButtonIfExists(createSettings, "CreateSettingsCloseButton", KaplaoButtonVariant.Secondary);
                 AdjustToggleMargins(createSettings, 380f);
@@ -2082,7 +2213,15 @@ namespace KaplaoGames.Editor
             {
                 Transform p = createMode.Find(panels[i]);
                 if (p != null)
-                    KaplaoUiStyler.StylePanel(p.gameObject, true, true, forceReplaceSprite: true);
+                    KaplaoUiStyler.StylePanel(p.gameObject, true, false, forceReplaceSprite: true);
+            }
+
+            Transform tileColorPanel = createMode.Find("TileColorPanel");
+            if (tileColorPanel != null)
+            {
+                Slider[] colorSliders = tileColorPanel.GetComponentsInChildren<Slider>(true);
+                for (int s = 0; s < colorSliders.Length; s++)
+                    KaplaoUiStyler.StyleSlider(colorSliders[s]);
             }
 
             // Polish legacy import & picker panels
@@ -2117,7 +2256,7 @@ namespace KaplaoGames.Editor
             Transform soundPicker = canvas.transform.Find("SoundPickerPanel") ?? FindDeepChild(canvas.transform, "SoundPickerPanel");
             if (soundPicker != null)
             {
-                KaplaoUiStyler.StylePanel(soundPicker.gameObject, true, true, forceReplaceSprite: true);
+                KaplaoUiStyler.StylePanel(soundPicker.gameObject, true, false, forceReplaceSprite: true);
                 Transform buttonsRow = soundPicker.Find("ButtonsRow") ?? FindDeepChild(soundPicker, "ButtonsRow");
                 if (buttonsRow != null)
                 {
@@ -2134,7 +2273,7 @@ namespace KaplaoGames.Editor
             Transform texturePicker = canvas.transform.Find("TexturePickerPanel") ?? FindDeepChild(canvas.transform, "TexturePickerPanel");
             if (texturePicker != null)
             {
-                KaplaoUiStyler.StylePanel(texturePicker.gameObject, true, true, forceReplaceSprite: true);
+                KaplaoUiStyler.StylePanel(texturePicker.gameObject, true, false, forceReplaceSprite: true);
                 StyleButtonIfExists(texturePicker, "CloseButton", KaplaoButtonVariant.Secondary);
                 StyleButtonIfExists(texturePicker, "ChangeNameButton", KaplaoButtonVariant.Primary);
                 AttachPanelAnimator(texturePicker, PanelAnimStyle.PopScale);
@@ -2147,7 +2286,7 @@ namespace KaplaoGames.Editor
                 Transform p = canvas.transform.Find(panelName) ?? FindDeepChild(canvas.transform, panelName);
                 if (p != null)
                 {
-                    KaplaoUiStyler.StylePanel(p.gameObject, true, true, forceReplaceSprite: true);
+                    KaplaoUiStyler.StylePanel(p.gameObject, true, false, forceReplaceSprite: true);
                     Button[] btns = p.GetComponentsInChildren<Button>(true);
                     foreach (var b in btns)
                     {
@@ -2175,7 +2314,18 @@ namespace KaplaoGames.Editor
                                  canvas.transform.Find("DocumentationPanel") ?? FindDeepChild(canvas.transform, "DocumentationPanel");
             if (docPanel != null)
             {
-                KaplaoUiStyler.StylePanel(docPanel.gameObject, true, true, forceReplaceSprite: true);
+                StripRobloxStyleRectAndResetScale(docPanel);
+                RectTransform docRt = docPanel.GetComponent<RectTransform>();
+                if (docRt != null)
+                {
+                    docRt.anchorMin = new Vector2(0.5f, 0.5f);
+                    docRt.anchorMax = new Vector2(0.5f, 0.5f);
+                    docRt.pivot = new Vector2(0.5f, 0.5f);
+                    docRt.anchoredPosition = Vector2.zero;
+                    docRt.sizeDelta = new Vector2(760f, 540f);
+                    docRt.localScale = Vector3.one;
+                }
+                KaplaoUiStyler.StylePanel(docPanel.gameObject, true, false, forceReplaceSprite: true);
                 Transform okBtn = docPanel.Find("OKButton") ?? FindDeepChild(docPanel, "OKButton");
                 if (okBtn != null)
                 {
@@ -2184,8 +2334,12 @@ namespace KaplaoGames.Editor
                     RectTransform okRt = okBtn.GetComponent<RectTransform>();
                     if (okRt != null)
                     {
-                        okRt.pivot = new Vector2(0.5f, 0.5f);
-                        okRt.sizeDelta = new Vector2(120f, 36f);
+                        okRt.anchorMin = new Vector2(0.5f, 0f);
+                        okRt.anchorMax = new Vector2(0.5f, 0f);
+                        okRt.pivot = new Vector2(0.5f, 0f);
+                        okRt.anchoredPosition = new Vector2(0f, 20f);
+                        okRt.sizeDelta = new Vector2(130f, 38f);
+                        okRt.localScale = Vector3.one;
                     }
                     Button b = okBtn.GetComponent<Button>();
                     if (b != null)
@@ -2194,7 +2348,7 @@ namespace KaplaoGames.Editor
                 TextMeshProUGUI docText = docPanel.GetComponentInChildren<TextMeshProUGUI>(true);
                 if (docText != null)
                 {
-                    docText.color = new Color(0.97f, 0.98f, 0.99f, 1f); // #F8FAFC
+                    docText.color = KaplaoUiTheme.TokenTextPrimary;
                 }
                 AttachPanelAnimator(docPanel, PanelAnimStyle.PopScale);
             }
@@ -2206,7 +2360,7 @@ namespace KaplaoGames.Editor
                 Transform ep = canvas.transform.Find(extraName) ?? FindDeepChild(canvas.transform, extraName);
                 if (ep != null)
                 {
-                    KaplaoUiStyler.StylePanel(ep.gameObject, true, true, forceReplaceSprite: true);
+                    KaplaoUiStyler.StylePanel(ep.gameObject, true, false, forceReplaceSprite: true);
                     AttachPanelAnimator(ep, PanelAnimStyle.PopScale);
                 }
             }
@@ -2289,8 +2443,8 @@ namespace KaplaoGames.Editor
                 {
                     if (fileTreePanel.TryGetComponent(out Image ftpImg))
                     {
-                        ftpImg.sprite = KaplaoUiSprites.RoundedRect(10);
-                        ftpImg.color = new Color(0.051f, 0.067f, 0.102f, 1f); // #0D111A
+                        ftpImg.sprite = KaplaoUiSprites.Rect(0);
+                        ftpImg.color = KaplaoUiTheme.TokenBgVoid;
                     }
 
                     Transform fileTreeScroll = fileTreePanel.Find("FileTreeScroll");
@@ -2396,9 +2550,9 @@ namespace KaplaoGames.Editor
                 hsRt.anchorMin = new Vector2(1f, 1f);
                 hsRt.anchorMax = new Vector2(1f, 1f);
                 hsRt.pivot = new Vector2(1f, 1f);
-                hsRt.anchoredPosition = new Vector2(-16f, -124f);
-                hsRt.sizeDelta = new Vector2(290f, 52f);
-                KaplaoUiStyler.StylePanel(hostSettings.gameObject, true, true);
+                hsRt.anchoredPosition = new Vector2(-16f, -62f);
+                hsRt.sizeDelta = new Vector2(290f, 50f);
+                KaplaoUiStyler.StylePanel(hostSettings.gameObject, true, false);
 
                 Toggle runnerToggle = hostSettings.GetComponentInChildren<Toggle>(true);
                 if (runnerToggle != null)
@@ -2433,6 +2587,11 @@ namespace KaplaoGames.Editor
                         if (labelTrans.TryGetComponent(out TextMeshProUGUI tmp))
                         {
                             tmp.alignment = TextAlignmentOptions.MidlineLeft;
+                            tmp.fontSize = 14f;
+                            tmp.fontSizeMin = 12f;
+                            tmp.fontSizeMax = 15f;
+                            tmp.fontStyle = FontStyles.Bold;
+                            tmp.color = KaplaoUiTheme.TokenTextPrimary;
                         }
                     }
                 }
@@ -2441,18 +2600,52 @@ namespace KaplaoGames.Editor
             Transform coords = FindDeepChild(canvas.transform, "CursorCoordinatesLabel");
             if (coords != null)
             {
+                KaplaoUiStyler.DestroyChildIfExists(coords, "CoordsPillBg");
+
                 RectTransform crt = coords.GetComponent<RectTransform>();
                 if (crt != null)
                 {
                     crt.anchorMin = new Vector2(1f, 0f);
                     crt.anchorMax = new Vector2(1f, 0f);
                     crt.pivot = new Vector2(1f, 0f);
-                    crt.anchoredPosition = new Vector2(-16f, 16f);
+                    crt.anchoredPosition = new Vector2(-24f, 20f);
                     crt.sizeDelta = new Vector2(190f, 30f);
                 }
                 if (coords.TryGetComponent(out TextMeshProUGUI tmp))
                 {
                     tmp.alignment = TextAlignmentOptions.Center;
+                    tmp.fontSize = 14f;
+                    tmp.fontStyle = FontStyles.Bold;
+                    tmp.color = KaplaoUiTheme.TokenTextPrimary;
+                    tmp.raycastTarget = false;
+                }
+
+                Transform parent = coords.parent;
+                if (parent != null)
+                {
+                    Transform existingBg = parent.Find("CursorCoordinatesBg");
+                    GameObject bgGo = existingBg != null
+                        ? existingBg.gameObject
+                        : new GameObject("CursorCoordinatesBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    if (existingBg == null)
+                        bgGo.transform.SetParent(parent, false);
+                    int idx = coords.GetSiblingIndex();
+                    if (bgGo.transform.GetSiblingIndex() > idx)
+                        bgGo.transform.SetSiblingIndex(idx);
+
+                    RectTransform bgRt = bgGo.GetComponent<RectTransform>();
+                    bgRt.anchorMin = new Vector2(1f, 0f);
+                    bgRt.anchorMax = new Vector2(1f, 0f);
+                    bgRt.pivot = new Vector2(1f, 0f);
+                    bgRt.anchoredPosition = new Vector2(-16f, 16f);
+                    bgRt.sizeDelta = new Vector2(206f, 38f);
+
+                    Image bgImg = bgGo.GetComponent<Image>();
+                    bgImg.sprite = KaplaoUiSprites.Rect(2);
+                    bgImg.type = Image.Type.Sliced;
+                    bgImg.color = KaplaoUiTheme.TokenSurfacePanel;
+                    bgImg.raycastTarget = false;
+                    KaplaoUiStyler.EnsureChildBorder(bgGo.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
                 }
             }
         }
@@ -2460,6 +2653,73 @@ namespace KaplaoGames.Editor
         #endregion
 
         #region Helpers
+
+        static TMP_FontAsset ResolveUnifiedMenuFont(Canvas canvas)
+        {
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/Belepotan.asset");
+            if (font != null)
+                return font;
+
+            if (canvas != null)
+            {
+                Transform sp = canvas.transform.Find("MainPanel/MainMenuButtonsGroup/SinglePlayerButton")
+                    ?? canvas.transform.Find("MainPanel/SinglePlayerButton");
+                if (sp != null)
+                {
+                    TextMeshProUGUI tmp = sp.GetComponentInChildren<TextMeshProUGUI>(true);
+                    if (tmp != null && tmp.font != null)
+                        return tmp.font;
+                }
+            }
+
+            return null;
+        }
+
+        static void ApplyFontRecursive(Transform root, TMP_FontAsset font)
+        {
+            if (root == null || font == null) return;
+            TextMeshProUGUI[] tmps = root.GetComponentsInChildren<TextMeshProUGUI>(true);
+            for (int i = 0; i < tmps.Length; i++)
+            {
+                if (tmps[i] != null)
+                    tmps[i].font = font;
+            }
+        }
+
+        static void ConfigureRightHudButton(Transform searchRoot, string buttonName, float anchoredY, float height)
+        {
+            if (searchRoot == null) return;
+            Transform btnT = searchRoot.Find(buttonName) ?? FindDeepChild(searchRoot, buttonName);
+            if (btnT == null) return;
+
+            var roblox = btnT.GetComponent("RobloxStyleRect");
+            if (roblox != null)
+                UnityEngine.Object.DestroyImmediate(roblox);
+
+            RectTransform rt = btnT.GetComponent<RectTransform>();
+            if (rt != null)
+            {
+                rt.anchorMin = new Vector2(1f, 1f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot = new Vector2(1f, 1f);
+                rt.anchoredPosition = new Vector2(-16f, anchoredY);
+                rt.sizeDelta = new Vector2(168f, height);
+                rt.localScale = Vector3.one;
+            }
+
+            if (btnT.TryGetComponent(out Button btn))
+                KaplaoUiStyler.StyleButton(btn, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
+
+            TextMeshProUGUI tmp = btnT.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (tmp != null)
+            {
+                tmp.fontSize = 15f;
+                tmp.fontSizeMin = 12f;
+                tmp.fontSizeMax = 15f;
+                tmp.fontStyle = FontStyles.Bold;
+                tmp.raycastTarget = false;
+            }
+        }
 
         static void StyleButtonIfExists(Transform parent, string relativePath, KaplaoButtonVariant variant)
         {
@@ -2561,7 +2821,7 @@ namespace KaplaoGames.Editor
             for (int i = 0; i < all.Length; i++)
             {
                 Transform t = all[i];
-                if (t != null && t.name == "UI_BtnGlow")
+                if (t != null && (t.name == "UI_BtnGlow" || t.name == "UI_TopGlow" || t.name == "UI_Shadow"))
                 {
                     UnityEngine.Object.DestroyImmediate(t.gameObject);
                 }
@@ -2575,22 +2835,9 @@ namespace KaplaoGames.Editor
             for (int i = 0; i < all.Length; i++)
             {
                 Transform t = all[i];
-                if (t != null && t.name == "UI_Shadow")
+                if (t != null && (t.name == "UI_Shadow" || t.name == "UI_TopGlow"))
                 {
-                    if (t.TryGetComponent(out Image img))
-                    {
-                        img.sprite = KaplaoUiSprites.SoftShadow(16, 28);
-                        img.type = Image.Type.Sliced;
-                        img.color = KaplaoUiTheme.Current.SoftShadowColor;
-                        img.raycastTarget = false;
-                    }
-                    if (t is RectTransform rt)
-                    {
-                        rt.anchorMin = Vector2.zero;
-                        rt.anchorMax = Vector2.one;
-                        rt.offsetMin = new Vector2(-36f, -40f);
-                        rt.offsetMax = new Vector2(36f, 32f);
-                    }
+                    UnityEngine.Object.DestroyImmediate(t.gameObject);
                 }
             }
         }
@@ -2604,7 +2851,7 @@ namespace KaplaoGames.Editor
                 ScrollRect sr = srs[i];
                 if (sr == null) continue;
                 KaplaoUiStyler.StyleScrollView(sr);
-                if (sr.viewport != null)
+                if (sr.viewport != null && sr.viewport.transform != sr.transform)
                 {
                     EnsureRectMask2D(sr.viewport.gameObject);
                     if (sr.viewport.TryGetComponent(out Image vpImg))
@@ -2612,6 +2859,20 @@ namespace KaplaoGames.Editor
                         vpImg.color = Color.clear;
                         vpImg.raycastTarget = false;
                     }
+                }
+            }
+
+            Mask[] masks = root.GetComponentsInChildren<Mask>(true);
+            for (int i = 0; i < masks.Length; i++)
+            {
+                Mask m = masks[i];
+                if (m == null) continue;
+                if (m.GetComponent<ScrollRect>() != null || m.GetComponentInParent<ScrollRect>(true) != null || m.name == "Viewport")
+                {
+                    GameObject go = m.gameObject;
+                    if (go.GetComponent<RectMask2D>() == null)
+                        go.AddComponent<RectMask2D>();
+                    UnityEngine.Object.DestroyImmediate(m);
                 }
             }
 
@@ -2682,8 +2943,8 @@ namespace KaplaoGames.Editor
                 if (lbl.TryGetComponent(out TextMeshProUGUI tmp))
                 {
                     tmp.alignment = TextAlignmentOptions.MidlineRight;
-                    tmp.fontSize = 15f;
-                    tmp.color = KaplaoUiTheme.Current.TextSecondary;
+                    tmp.fontSize = 14f;
+                    tmp.color = KaplaoUiTheme.TokenTextMuted;
                     tmp.raycastTarget = false;
                 }
             }

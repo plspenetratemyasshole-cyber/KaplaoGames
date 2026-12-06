@@ -1,11 +1,12 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using KaplaoGames.UI.Theme;
 
 namespace KaplaoGames.UI.Animation
 {
     /// <summary>
-    /// Smooth border glow effect for input fields on hover and focus.
+    /// Crisp Neo-Brutalist border focus effect for input fields (#3A3A44 -> #FFE600 on focus).
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Kaplao/UI/Input Focus Effect")]
@@ -16,10 +17,10 @@ namespace KaplaoGames.UI.Animation
         IPointerExitHandler
     {
         [SerializeField] Graphic borderGraphic;
-        [SerializeField] Color normalColor = new Color(0x26 / 255f, 0x35 / 255f, 0x52 / 255f, 0.95f);
-        [SerializeField] Color hoverColor = new Color(0x47 / 255f, 0x55 / 255f, 0x69 / 255f, 0.95f);
-        [SerializeField] Color focusColor = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.98f);
-        [SerializeField] float duration = 0.14f;
+        [SerializeField] Color normalColor = new Color(0x3A / 255f, 0x3A / 255f, 0x44 / 255f, 1f);
+        [SerializeField] Color hoverColor = new Color(0x9E / 255f, 0x9E / 255f, 0xA8 / 255f, 1f);
+        [SerializeField] Color focusColor = new Color(0xFF / 255f, 0xE6 / 255f, 0x00 / 255f, 1f);
+        [SerializeField] float duration = 0.12f;
 
         bool isFocused;
         bool isHovered;
@@ -31,6 +32,10 @@ namespace KaplaoGames.UI.Animation
 
         void Awake()
         {
+            normalColor = KaplaoUiTheme.TokenInputBorder;
+            hoverColor = KaplaoUiTheme.TokenTextMuted;
+            focusColor = KaplaoUiTheme.TokenAccentPrimary;
+
             if (borderGraphic == null)
             {
                 Transform b = transform.Find("UI_Border");

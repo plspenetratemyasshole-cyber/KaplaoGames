@@ -385,8 +385,8 @@ namespace KaplaoGames.Editor
 
             TextMeshProUGUI title = UiHelpers.FindOrCreateLabel(entryTemplate.transform, "Title", "Level", Vector2.zero);
             title.fontStyle = FontStyles.Bold;
-            title.fontSize = 18f;
-            title.color = new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f);
+            title.fontSize = 16f;
+            title.color = KaplaoGames.UI.Theme.KaplaoUiTheme.TokenTextPrimary;
             RectTransform titleRt = title.rectTransform;
             titleRt.anchorMin = new Vector2(0f, 0.45f);
             titleRt.anchorMax = new Vector2(1f, 0.95f);
@@ -394,8 +394,8 @@ namespace KaplaoGames.Editor
             titleRt.offsetMax = new Vector2(-20f, 0f);
 
             TextMeshProUGUI author = UiHelpers.FindOrCreateLabel(entryTemplate.transform, "Author", "by author", Vector2.zero);
-            author.fontSize = 13.5f;
-            author.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
+            author.fontSize = 12f;
+            author.color = KaplaoGames.UI.Theme.KaplaoUiTheme.TokenTextMuted;
             RectTransform authorRt = author.rectTransform;
             authorRt.anchorMin = new Vector2(0f, 0.08f);
             authorRt.anchorMax = new Vector2(1f, 0.45f);

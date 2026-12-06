@@ -124,7 +124,7 @@ namespace KaplaoGames.UI
                 if (label != null)
                 {
                     label.enableAutoSizing = false;
-                    label.fontSize = 15f;
+                    label.fontSize = 14f;
                     label.textWrappingMode = TextWrappingModes.NoWrap;
                     label.overflowMode = TextOverflowModes.Ellipsis;
                     label.alignment = TextAlignmentOptions.MidlineLeft;
@@ -182,8 +182,8 @@ namespace KaplaoGames.UI
 
             TextMeshProUGUI label = go.AddComponent<TextMeshProUGUI>();
             label.text = "PlayerName";
-            label.fontSize = 15f;
-            label.color = Color.white;
+            label.fontSize = 14f;
+            label.color = Theme.KaplaoUiTheme.TokenTextPrimary;
             label.alignment = TextAlignmentOptions.MidlineLeft;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Ellipsis;
@@ -234,7 +234,7 @@ namespace KaplaoGames.UI
             le.minHeight = 28f;
             le.preferredHeight = 28f;
 
-            go.GetComponent<Image>().color = new Color(0.18f, 0.18f, 0.22f, 1f);
+            go.GetComponent<Image>().color = Theme.KaplaoUiTheme.TokenAccentSecondary;
 
             GameObject textGo = new GameObject("Text", typeof(RectTransform));
             textGo.transform.SetParent(go.transform, false);
@@ -244,8 +244,8 @@ namespace KaplaoGames.UI
             if (refFont != null)
                 text.font = refFont;
             text.text = label;
-            text.fontSize = 13f;
-            text.color = Color.white;
+            text.fontSize = 12f;
+            text.color = Theme.KaplaoUiTheme.TokenTextPrimary;
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;

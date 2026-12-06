@@ -1,10 +1,11 @@
 using UnityEngine;
 using UnityEngine.UI;
+using KaplaoGames.UI.Theme;
 
 namespace KaplaoGames.UI.Animation
 {
     /// <summary>
-    /// Smooth animated switch toggle: moves Handle circle and transitions track color (#334155 <-> #10B981).
+    /// Snappy arcade switch toggle: moves knob and transitions track color (#2A2A32 <-> #22C55E).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Toggle))]
@@ -13,24 +14,51 @@ namespace KaplaoGames.UI.Animation
     {
         [SerializeField] RectTransform handle;
         [SerializeField] Graphic trackGraphic;
+        [SerializeField] Graphic borderGraphic;
+        [SerializeField] Graphic handleGraphic;
         [SerializeField] float offPosX = -11f;
         [SerializeField] float onPosX = 11f;
-        [SerializeField] Color offColor = new Color(0x33 / 255f, 0x41 / 255f, 0x55 / 255f, 1f);
-        [SerializeField] Color onColor = new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 1f);
-        [SerializeField] float duration = 0.16f;
+        [SerializeField] Color offColor = new Color(0x11 / 255f, 0x11 / 255f, 0x13 / 255f, 1f);
+        [SerializeField] Color onColor = new Color(0x22 / 255f, 0xC5 / 255f, 0x5E / 255f, 1f);
+        [SerializeField] Color offBorderColor = new Color(0x52 / 255f, 0x52 / 255f, 0x5E / 255f, 1f);
+        [SerializeField] Color onBorderColor = Color.black;
+        [SerializeField] Color offHandleColor = new Color(0x9E / 255f, 0x9E / 255f, 0xA8 / 255f, 1f);
+        [SerializeField] Color onHandleColor = new Color(0x09 / 255f, 0x09 / 255f, 0x0B / 255f, 1f);
+        [SerializeField] float duration = 0.12f;
 
         Toggle toggle;
 
-        public void Configure(RectTransform handleRect, Graphic track, float offX, float onX)
+        public void Configure(
+            RectTransform handleRect,
+            Graphic track,
+            float offX,
+            float onX,
+            Graphic border = null,
+            Graphic handleImg = null)
         {
             handle = handleRect;
             trackGraphic = track;
+            if (border != null) borderGraphic = border;
+            if (handleImg != null) handleGraphic = handleImg;
             offPosX = offX;
             onPosX = onX;
+            offColor = KaplaoUiTheme.TokenBgVoid;
+            onColor = KaplaoUiTheme.TokenAccentSuccess;
+            offBorderColor = new Color32(0x52, 0x52, 0x5E, 0xFF);
+            onBorderColor = KaplaoUiTheme.TokenInkBorder;
+            offHandleColor = KaplaoUiTheme.TokenTextMuted;
+            onHandleColor = KaplaoUiTheme.TokenTextOnAccent;
         }
 
         void Awake()
         {
+            offColor = KaplaoUiTheme.TokenBgVoid;
+            onColor = KaplaoUiTheme.TokenAccentSuccess;
+            offBorderColor = new Color32(0x52, 0x52, 0x5E, 0xFF);
+            onBorderColor = KaplaoUiTheme.TokenInkBorder;
+            offHandleColor = KaplaoUiTheme.TokenTextMuted;
+            onHandleColor = KaplaoUiTheme.TokenTextOnAccent;
+
             toggle = GetComponent<Toggle>();
             if (handle == null)
             {
@@ -43,6 +71,17 @@ namespace KaplaoGames.UI.Animation
                 Transform bg = transform.Find("Background");
                 if (bg != null) trackGraphic = bg.GetComponent<Graphic>();
                 if (trackGraphic == null) trackGraphic = GetComponent<Graphic>();
+            }
+
+            if (borderGraphic == null && trackGraphic != null)
+            {
+                Transform b = trackGraphic.transform.Find("UI_Border");
+                if (b != null) borderGraphic = b.GetComponent<Graphic>();
+            }
+
+            if (handleGraphic == null && handle != null)
+            {
+                handleGraphic = handle.GetComponent<Graphic>();
             }
         }
 
@@ -105,6 +144,11 @@ namespace KaplaoGames.UI.Animation
                             trackGraphic.color = c;
                     });
             }
+
+            if (borderGraphic != null)
+                borderGraphic.color = isOn ? onBorderColor : offBorderColor;
+            if (handleGraphic != null)
+                handleGraphic.color = isOn ? onHandleColor : offHandleColor;
         }
 
         void Snap(bool isOn)
@@ -118,6 +162,11 @@ namespace KaplaoGames.UI.Animation
             {
                 trackGraphic.color = isOn ? onColor : offColor;
             }
+
+            if (borderGraphic != null)
+                borderGraphic.color = isOn ? onBorderColor : offBorderColor;
+            if (handleGraphic != null)
+                handleGraphic.color = isOn ? onHandleColor : offHandleColor;
         }
     }
 }

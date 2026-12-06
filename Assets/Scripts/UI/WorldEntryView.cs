@@ -28,10 +28,10 @@ namespace KaplaoGames.UI
         float lastClickTime;
         bool isSelected;
 
-        static readonly Color NormalBg = new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.95f); // #172036
-        static readonly Color SelectedBg = new Color(0x1E / 255f, 0x3A / 255f, 0x5F / 255f, 0.98f); // #1E3A5F
-        static readonly Color NormalBorder = new Color(0x2B / 255f, 0x3B / 255f, 0x5C / 255f, 0.55f); // #2B3B5C
-        static readonly Color SelectedBorder = new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 0.95f); // #38BDF8 Neon Cyan
+        static readonly Color NormalBg = KaplaoUiTheme.TokenSurfaceRaised;       // #242429
+        static readonly Color SelectedBg = new Color32(0x30, 0x30, 0x38, 0xFF); // #303038
+        static readonly Color NormalBorder = KaplaoUiTheme.TokenInkBorder;     // #000000
+        static readonly Color SelectedBorder = KaplaoUiTheme.TokenAccentPrimary; // #FFE600
 
         void Awake()
         {
