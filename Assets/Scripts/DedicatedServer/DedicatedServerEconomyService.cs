@@ -121,7 +121,7 @@ namespace KaplaoGames.DedicatedServer
         {
             DedicatedServerConfig cfg = ActiveConfig;
             if (cfg != null && !string.IsNullOrWhiteSpace(cfg.websiteUrl))
-                return cfg.websiteUrl.Trim().TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(cfg.websiteUrl);
 
             return KaplaoEconomyService.ResolveWebsiteUrl();
         }

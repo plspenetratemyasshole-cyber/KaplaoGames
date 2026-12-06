@@ -21,7 +21,9 @@ namespace KaplaoGames.Shared
         {
             get
             {
-                string url = string.IsNullOrWhiteSpace(websiteUrl) ? "http://localhost:3000" : websiteUrl.Trim();
+                string url = string.IsNullOrWhiteSpace(websiteUrl)
+                    ? PublicLevelCatalogConfig.CanonicalWebsiteUrl
+                    : PublicLevelCatalogConfig.NormalizeWebsiteUrl(websiteUrl);
                 return url.TrimEnd('/');
             }
         }

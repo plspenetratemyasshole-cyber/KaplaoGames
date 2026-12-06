@@ -190,20 +190,20 @@ namespace KaplaoGames.Shared
             if (catalog != null && !string.IsNullOrWhiteSpace(catalog.WebsiteUrl) &&
                 !catalog.WebsiteUrl.Contains("localhost"))
             {
-                return catalog.WebsiteUrl.TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(catalog.WebsiteUrl);
             }
 
             if (KaplaoAccountConfig.Instance != null)
             {
                 string fromConfig = KaplaoAccountConfig.Instance.WebsiteUrl;
                 if (!string.IsNullOrWhiteSpace(fromConfig) && !fromConfig.Contains("localhost"))
-                    return fromConfig;
+                    return PublicLevelCatalogConfig.NormalizeWebsiteUrl(fromConfig);
             }
 
             if (catalog != null && !string.IsNullOrWhiteSpace(catalog.WebsiteUrl))
-                return catalog.WebsiteUrl.TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(catalog.WebsiteUrl);
 
-            return "http://localhost:3000";
+            return PublicLevelCatalogConfig.CanonicalWebsiteUrl;
         }
 
         static string ResolveGameServerSecret()

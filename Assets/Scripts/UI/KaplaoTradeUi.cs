@@ -68,6 +68,7 @@ namespace KaplaoGames.UI
         KaplaoTradeSessionOpenPayload sessionData;
         KaplaoTradeStatePayload currentState;
         float confirmReadyUnscaledTime;
+        float confirmClickCooldownUntil;
         bool isProgrammaticCoinUpdate;
         bool hasPendingCoinEdit;
         float pendingCoinSendAt;
@@ -79,6 +80,7 @@ namespace KaplaoGames.UI
         bool lastMyConfirmed;
         bool lastAnyOffered;
         int lastCountdownSec = -1;
+        bool lastConfirmDebounce;
         int lastInviteCountdownSec = -1;
 
         public static void ShowInvite(string tradeId, string requesterNickname, float expiresInSeconds)
@@ -364,6 +366,7 @@ namespace KaplaoGames.UI
             currentState = payload.state ?? new KaplaoTradeStatePayload { tradeId = payload.tradeId };
             lastSentCoins = currentState.myOfferedCoins;
             hasPendingCoinEdit = false;
+            confirmClickCooldownUntil = 0f;
 
             if (headerTitleText != null)
                 headerTitleText.text = GameLocalization.Format("Trade With", payload.partnerNickname ?? string.Empty);
@@ -416,6 +419,7 @@ namespace KaplaoGames.UI
         {
             isModalOpen = false;
             hasPendingCoinEdit = false;
+            confirmClickCooldownUntil = 0f;
             sessionData = null;
             currentState = null;
             activeInviteTradeId = null;
@@ -577,6 +581,7 @@ namespace KaplaoGames.UI
             lastMyConfirmed = false;
             lastAnyOffered = false;
             lastCountdownSec = -1;
+            lastConfirmDebounce = false;
         }
 
         void UpdateActionButtons()
@@ -603,13 +608,17 @@ namespace KaplaoGames.UI
                     countdownSec = Mathf.CeilToInt(rem);
             }
 
+            bool confirmDebouncing = !executing && !myConfirmed && myLocked && partnerLocked &&
+                                     countdownSec <= 0 && Time.unscaledTime < confirmClickCooldownUntil;
+
             if (hasCachedActionButtonState &&
                 string.Equals(phase, lastBtnPhase, StringComparison.OrdinalIgnoreCase) &&
                 myLocked == lastMyLocked &&
                 partnerLocked == lastPartnerLocked &&
                 myConfirmed == lastMyConfirmed &&
                 anyOffered == lastAnyOffered &&
-                countdownSec == lastCountdownSec)
+                countdownSec == lastCountdownSec &&
+                confirmDebouncing == lastConfirmDebounce)
             {
                 return;
             }
@@ -621,6 +630,7 @@ namespace KaplaoGames.UI
             lastMyConfirmed = myConfirmed;
             lastAnyOffered = anyOffered;
             lastCountdownSec = countdownSec;
+            lastConfirmDebounce = confirmDebouncing;
 
             if (cancelButton != null)
                 cancelButton.interactable = !executing;
@@ -668,7 +678,7 @@ namespace KaplaoGames.UI
                 }
                 else
                 {
-                    confirmButton.interactable = anyOffered;
+                    confirmButton.interactable = anyOffered && !confirmDebouncing;
                     confirmButtonText.text = GameLocalization.Get("Trade Confirm");
                     KaplaoUiStyler.StyleButton(
                         confirmButton,
@@ -755,13 +765,14 @@ namespace KaplaoGames.UI
                 return;
             if (string.Equals(currentState.phase, "Executing", StringComparison.OrdinalIgnoreCase) ||
                 currentState.myConfirmed || !currentState.myLocked || !currentState.partnerLocked ||
-                Time.unscaledTime < confirmReadyUnscaledTime)
+                Time.unscaledTime < confirmReadyUnscaledTime ||
+                Time.unscaledTime < confirmClickCooldownUntil)
             {
                 return;
             }
 
-            if (confirmButton != null)
-                confirmButton.interactable = false;
+            confirmClickCooldownUntil = Time.unscaledTime + 1.0f;
+            UpdateActionButtons();
 
             LocalNetworkPlayer()?.CmdTradeConfirm(sessionData.tradeId);
         }

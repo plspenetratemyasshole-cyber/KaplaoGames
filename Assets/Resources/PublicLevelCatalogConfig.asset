@@ -17,7 +17,7 @@ MonoBehaviour:
   levelsTable: levels
   fileStorage: 1
   storageBucket: kaplao-levels-cold
-  websiteUrl: https://kaplaogames.vercel.app
+  websiteUrl: https://kaplao.ru
   gameServerSecret: o52EuZPf4gmSDs07p4QVEesoWyt7qo7C0oDz0wHx8tWpcXx9JVKk0mRCSEL6MNRd
   cloudflareWorkerUrl: 
   cloudflareUploadToken: 

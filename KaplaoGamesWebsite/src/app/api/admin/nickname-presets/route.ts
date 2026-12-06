@@ -7,7 +7,7 @@ import {
   normalizeNicknamePresetName,
 } from "@/lib/player-roles";
 import { normalizeNicknamePresetStyle } from "@/lib/nickname-preset-style";
-import { createCatalogItem, listCatalogItems } from "@/lib/economy";
+import { createCatalogItem, listCatalogItems, updateCatalogItem } from "@/lib/economy";
 import {
   addNicknamePreset,
   listAllNicknamePresetNames,
@@ -138,6 +138,17 @@ export async function DELETE(request: Request) {
     }
 
     await removeNicknamePreset(name);
+
+    const catalogId = `preset:${name}`;
+    try {
+      const existingCatalog = await listCatalogItems();
+      if (existingCatalog.some((c) => c.id === catalogId)) {
+        await updateCatalogItem(catalogId, { isAvailableInShop: false });
+      }
+    } catch (catalogErr) {
+      console.warn("[admin/nickname-presets DELETE] catalog hide skipped:", catalogErr);
+    }
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error(error);

@@ -108,7 +108,7 @@ async function sessionFromAuthToken(token: string) {
 }
 
 async function sessionFromWebsiteVerify(token: string) {
-  const websiteUrl = (Deno.env.get("KAPLAO_WEBSITE_URL") || "https://kaplaogames.vercel.app").trim().replace(/\/+$/, "");
+  const websiteUrl = (Deno.env.get("KAPLAO_WEBSITE_URL") || "https://kaplao.ru").trim().replace(/\/+$/, "");
   const secret = gameServerSecret();
   if (!secret) return null;
 

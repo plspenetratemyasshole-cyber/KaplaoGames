@@ -423,6 +423,7 @@ namespace KaplaoGames.DedicatedServer
             if (Time.unscaledTime < session.ConfirmUnlockUnscaledTime)
             {
                 SendFeedback(side.Conn, true, "Подождите окончания 2-секундной проверки.");
+                BroadcastTradeState(session);
                 return;
             }
 
@@ -730,7 +731,10 @@ namespace KaplaoGames.DedicatedServer
             }
 
             string url = baseUrl + "/api/game/economy/player-inventory";
-            string json = JsonConvert.SerializeObject(new { email = side.Email });
+            string json = new JObject
+            {
+                ["email"] = side.Email ?? string.Empty
+            }.ToString(Formatting.None);
             byte[] bytes = Encoding.UTF8.GetBytes(json);
 
             using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
@@ -801,25 +805,25 @@ namespace KaplaoGames.DedicatedServer
             }
 
             string url = baseUrl + "/api/game/economy/trade-execute";
-            var payload = new
+            var payload = new JObject
             {
-                playerA = new
+                ["playerA"] = new JObject
                 {
-                    email = session.SideA.Email,
-                    nickname = session.SideA.Nickname,
-                    itemIds = session.SideA.OfferedItemIds.ToArray(),
-                    coins = session.SideA.OfferedCoins
+                    ["email"] = session.SideA.Email ?? string.Empty,
+                    ["nickname"] = session.SideA.Nickname ?? string.Empty,
+                    ["itemIds"] = new JArray(session.SideA.OfferedItemIds),
+                    ["coins"] = session.SideA.OfferedCoins
                 },
-                playerB = new
+                ["playerB"] = new JObject
                 {
-                    email = session.SideB.Email,
-                    nickname = session.SideB.Nickname,
-                    itemIds = session.SideB.OfferedItemIds.ToArray(),
-                    coins = session.SideB.OfferedCoins
+                    ["email"] = session.SideB.Email ?? string.Empty,
+                    ["nickname"] = session.SideB.Nickname ?? string.Empty,
+                    ["itemIds"] = new JArray(session.SideB.OfferedItemIds),
+                    ["coins"] = session.SideB.OfferedCoins
                 }
             };
 
-            byte[] bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(payload));
+            byte[] bytes = Encoding.UTF8.GetBytes(payload.ToString(Formatting.None));
             using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
             {
                 req.uploadHandler = new UploadHandlerRaw(bytes);

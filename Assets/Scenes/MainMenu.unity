@@ -3067,7 +3067,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d0a53e326bf4644ab36fc66878c03ec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  websiteUrl: https://kaplaogames.vercel.app
+  websiteUrl: https://kaplao.ru
   gameServerSecret: 
 --- !u!114 &100000011
 MonoBehaviour:

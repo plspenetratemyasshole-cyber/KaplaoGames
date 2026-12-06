@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 
@@ -76,11 +77,13 @@ namespace KaplaoGames.Shared
 
 
 
+        public const string CanonicalWebsiteUrl = "https://kaplao.ru";
+
         [Header("Website (Timeweb S3 proxy)")]
 
         [Tooltip("KaplaoGamesWebsite base URL. Upload/download go through /api/levels/* on this site.")]
 
-        public string websiteUrl = "https://kaplaogames.vercel.app";
+        public string websiteUrl = CanonicalWebsiteUrl;
 
 
 
@@ -183,6 +186,32 @@ namespace KaplaoGames.Shared
 
 
 
+        public static string NormalizeWebsiteUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                return string.Empty;
+
+            string trimmed = url.Trim().TrimEnd('/');
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out Uri uri) &&
+                string.Equals(uri.Host, "kaplaogames.vercel.app", StringComparison.OrdinalIgnoreCase))
+            {
+                var builder = new UriBuilder(uri)
+                {
+                    Scheme = Uri.UriSchemeHttps,
+                    Host = "kaplao.ru",
+                    Port = -1
+                };
+                return builder.Uri.ToString().TrimEnd('/');
+            }
+
+            if (trimmed.StartsWith("https://kaplaogames.vercel.app", StringComparison.OrdinalIgnoreCase))
+                return CanonicalWebsiteUrl + trimmed.Substring("https://kaplaogames.vercel.app".Length);
+            if (trimmed.StartsWith("http://kaplaogames.vercel.app", StringComparison.OrdinalIgnoreCase))
+                return CanonicalWebsiteUrl + trimmed.Substring("http://kaplaogames.vercel.app".Length);
+
+            return trimmed;
+        }
+
         public string WebsiteUrl
 
         {
@@ -193,7 +222,7 @@ namespace KaplaoGames.Shared
 
                 if (!string.IsNullOrWhiteSpace(websiteUrl))
 
-                    return websiteUrl.Trim().TrimEnd('/');
+                    return NormalizeWebsiteUrl(websiteUrl);
 
 
 

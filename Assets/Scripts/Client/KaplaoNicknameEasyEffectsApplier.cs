@@ -54,8 +54,6 @@ namespace KaplaoGames.Client
                 return;
             }
 
-            ApplyPlainBase(style);
-
             if (textEffect == null)
                 textEffect = GetComponent<TextEffect>();
             if (textEffect == null)

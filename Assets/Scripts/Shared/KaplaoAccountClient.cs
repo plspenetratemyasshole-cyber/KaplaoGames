@@ -101,7 +101,7 @@ namespace KaplaoGames.Shared
         string ResolveBaseUrl(string overrideUrl = null)
         {
             if (!string.IsNullOrWhiteSpace(overrideUrl))
-                return overrideUrl.Trim().TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(overrideUrl);
 
             var localConfig = GetComponent<KaplaoAccountConfig>();
             if (localConfig != null)
@@ -110,7 +110,7 @@ namespace KaplaoGames.Shared
             if (KaplaoAccountConfig.Instance != null)
                 return KaplaoAccountConfig.Instance.WebsiteUrl;
 
-            return "http://localhost:3000";
+            return PublicLevelCatalogConfig.CanonicalWebsiteUrl;
         }
 
         /// <summary>
@@ -172,7 +172,7 @@ namespace KaplaoGames.Shared
             EnsureEditorHook();
             IsBusy = true;
             phase = Phase.Polling;
-            pollBaseUrl = savedUrl.TrimEnd('/');
+            pollBaseUrl = PublicLevelCatalogConfig.NormalizeWebsiteUrl(savedUrl);
             pollDeviceCode = savedCode;
             pollInterval = 1f;
             pollDeadline = Time.realtimeSinceStartup + 5f * 60f;

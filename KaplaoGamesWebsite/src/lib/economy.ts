@@ -186,12 +186,18 @@ function parseCookies(headerValue: string | null): Map<string, string> {
 }
 
 /**
- * Resolves authenticated player session from either `Authorization: Bearer <token>`
- * (used by Unity client and web fetch) or a session cookie.
+ * Resolves authenticated player session from `Authorization: Bearer <token>`,
+ * `X-Kaplao-Auth-Token: <token>` (fallback header), or a session cookie.
  */
 export async function resolveRequestSession(request: Request): Promise<AuthSession | null> {
   const bearerSession = await authSessionFromRequest(request);
   if (bearerSession) return bearerSession;
+
+  const fallbackToken = request.headers.get("x-kaplao-auth-token")?.trim();
+  if (fallbackToken) {
+    const headerSession = await sessionFromAuthToken(fallbackToken);
+    if (headerSession) return headerSession;
+  }
 
   const cookies = parseCookies(request.headers.get("cookie"));
   for (const name of COOKIE_TOKEN_NAMES) {

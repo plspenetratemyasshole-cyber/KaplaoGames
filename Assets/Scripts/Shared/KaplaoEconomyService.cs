@@ -297,23 +297,23 @@ namespace KaplaoGames.Shared
             if (catalog != null && !string.IsNullOrWhiteSpace(catalog.WebsiteUrl) &&
                 !catalog.WebsiteUrl.Contains("localhost"))
             {
-                return catalog.WebsiteUrl.TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(catalog.WebsiteUrl);
             }
 
             if (KaplaoAccountConfig.Instance != null)
             {
                 string cfgUrl = KaplaoAccountConfig.Instance.WebsiteUrl;
                 if (!string.IsNullOrWhiteSpace(cfgUrl) && !cfgUrl.Contains("localhost"))
-                    return cfgUrl.TrimEnd('/');
+                    return PublicLevelCatalogConfig.NormalizeWebsiteUrl(cfgUrl);
             }
 
             if (catalog != null && !string.IsNullOrWhiteSpace(catalog.WebsiteUrl))
-                return catalog.WebsiteUrl.TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(catalog.WebsiteUrl);
 
             if (KaplaoAccountConfig.Instance != null && !string.IsNullOrWhiteSpace(KaplaoAccountConfig.Instance.WebsiteUrl))
-                return KaplaoAccountConfig.Instance.WebsiteUrl.TrimEnd('/');
+                return PublicLevelCatalogConfig.NormalizeWebsiteUrl(KaplaoAccountConfig.Instance.WebsiteUrl);
 
-            return "http://localhost:3000";
+            return PublicLevelCatalogConfig.CanonicalWebsiteUrl;
         }
 
         static MonoBehaviour EnsureHost()
@@ -415,6 +415,7 @@ namespace KaplaoGames.Shared
             using (UnityWebRequest req = UnityWebRequest.Get(url))
             {
                 req.SetRequestHeader("Authorization", "Bearer " + requestToken);
+                req.SetRequestHeader("X-Kaplao-Auth-Token", requestToken);
                 req.timeout = 12;
                 yield return req.SendWebRequest();
 
@@ -460,7 +461,10 @@ namespace KaplaoGames.Shared
             }
 
             string url = ResolveWebsiteUrl() + "/api/economy/shop/buy";
-            string json = JsonConvert.SerializeObject(new { itemId = itemId ?? string.Empty });
+            string json = new JObject
+            {
+                ["itemId"] = itemId ?? string.Empty
+            }.ToString(Formatting.None);
             yield return PostAuthorizedJson(url, json, body =>
             {
                 KaplaoBuyResult res = JsonConvert.DeserializeObject<KaplaoBuyResult>(body);
@@ -486,7 +490,10 @@ namespace KaplaoGames.Shared
             }
 
             string url = ResolveWebsiteUrl() + "/api/economy/equip";
-            string json = JsonConvert.SerializeObject(new { presetName = string.IsNullOrWhiteSpace(presetName) ? "none" : presetName.Trim() });
+            string json = new JObject
+            {
+                ["presetName"] = string.IsNullOrWhiteSpace(presetName) ? "none" : presetName.Trim()
+            }.ToString(Formatting.None);
             yield return PostAuthorizedJson(url, json, body =>
             {
                 KaplaoEquipResult res = JsonConvert.DeserializeObject<KaplaoEquipResult>(body);
@@ -559,7 +566,10 @@ namespace KaplaoGames.Shared
             }
 
             string url = ResolveWebsiteUrl() + "/api/economy/rewards/social";
-            string json = JsonConvert.SerializeObject(new { platform = (platform ?? string.Empty).Trim().ToLowerInvariant() });
+            string json = new JObject
+            {
+                ["platform"] = (platform ?? string.Empty).Trim().ToLowerInvariant()
+            }.ToString(Formatting.None);
             yield return PostAuthorizedJson(url, json, body =>
             {
                 KaplaoSocialClaimResult res = JsonConvert.DeserializeObject<KaplaoSocialClaimResult>(body);
@@ -614,7 +624,11 @@ namespace KaplaoGames.Shared
             using (UnityWebRequest req = UnityWebRequest.Get(url))
             {
                 if (PlayerSession.IsLoggedIn && !string.IsNullOrWhiteSpace(PlayerSession.AuthToken))
-                    req.SetRequestHeader("Authorization", "Bearer " + PlayerSession.AuthToken.Trim());
+                {
+                    string requestToken = PlayerSession.AuthToken.Trim();
+                    req.SetRequestHeader("Authorization", "Bearer " + requestToken);
+                    req.SetRequestHeader("X-Kaplao-Auth-Token", requestToken);
+                }
                 req.timeout = 12;
                 yield return req.SendWebRequest();
 
@@ -664,11 +678,11 @@ namespace KaplaoGames.Shared
             }
 
             string url = ResolveWebsiteUrl() + "/api/market/list";
-            string json = JsonConvert.SerializeObject(new
+            string json = new JObject
             {
-                inventoryItemId = inventoryItemId ?? string.Empty,
-                price
-            });
+                ["inventoryItemId"] = inventoryItemId ?? string.Empty,
+                ["price"] = price
+            }.ToString(Formatting.None);
 
             yield return PostAuthorizedJson(url, json, body =>
             {
@@ -703,13 +717,13 @@ namespace KaplaoGames.Shared
             }
 
             string url = ResolveWebsiteUrl() + "/api/market/cancel";
-            var payload = new Dictionary<string, object>();
+            var payload = new JObject();
             if (!string.IsNullOrWhiteSpace(listingId))
                 payload["listingId"] = listingId.Trim();
             if (!string.IsNullOrWhiteSpace(inventoryItemId))
                 payload["inventoryItemId"] = inventoryItemId.Trim();
 
-            yield return PostAuthorizedJson(url, JsonConvert.SerializeObject(payload), body =>
+            yield return PostAuthorizedJson(url, payload.ToString(Formatting.None), body =>
             {
                 KaplaoMarketActionResult res = JsonConvert.DeserializeObject<KaplaoMarketActionResult>(body);
                 if (res != null && res.ok)
@@ -736,7 +750,10 @@ namespace KaplaoGames.Shared
             }
 
             string url = ResolveWebsiteUrl() + "/api/market/buy";
-            string json = JsonConvert.SerializeObject(new { listingId = listingId ?? string.Empty });
+            string json = new JObject
+            {
+                ["listingId"] = listingId ?? string.Empty
+            }.ToString(Formatting.None);
 
             yield return PostAuthorizedJson(url, json, body =>
             {
@@ -777,6 +794,7 @@ namespace KaplaoGames.Shared
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
                 req.SetRequestHeader("Authorization", "Bearer " + requestToken);
+                req.SetRequestHeader("X-Kaplao-Auth-Token", requestToken);
                 req.timeout = 12;
                 yield return req.SendWebRequest();
 
@@ -790,6 +808,8 @@ namespace KaplaoGames.Shared
                 string body = req.downloadHandler != null ? req.downloadHandler.text : string.Empty;
                 if (req.result != UnityWebRequest.Result.Success)
                 {
+                    Debug.LogWarning(
+                        $"[KaplaoEconomyService] POST failed url={url} finalUrl={req.url} status={req.responseCode} error={req.error}");
                     onError?.Invoke(ExtractError(body, req.error, req.responseCode));
                     yield break;
                 }
