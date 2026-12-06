@@ -18,7 +18,7 @@ namespace KaplaoGames.Shared
         public int roundsLost;
         public int currentWinStreak;
         public int bestWinStreak;
-        public int winratePercent;
+        public float winratePercent;
     }
 
     [Serializable]

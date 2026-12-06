@@ -464,6 +464,7 @@ namespace KaplaoGames.UI
                 KaplaoToolMode.Particle => "Particle",
                 KaplaoToolMode.Keyframe => "Keyframe",
                 KaplaoToolMode.Executor => "Executor",
+                KaplaoToolMode.DuelFinish => "Duel Finish",
                 KaplaoToolMode.Grab => "Grab",
                 KaplaoToolMode.Palm => "Palm",
                 KaplaoToolMode.Gun => "Gun",

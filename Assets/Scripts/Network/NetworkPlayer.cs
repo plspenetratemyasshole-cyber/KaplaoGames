@@ -141,6 +141,9 @@ namespace KaplaoGames.Network
         [Server]
         public static bool CanToggleOwnRole(NetworkConnectionToClient conn, NetworkPlayer player)
         {
+            if (DedicatedServerRuntime.IsDuelServerMode)
+                return false;
+
             if (WorldSession.IsBrowsePlaySession)
                 return false;
 

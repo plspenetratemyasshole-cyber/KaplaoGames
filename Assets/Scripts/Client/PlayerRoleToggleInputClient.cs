@@ -48,6 +48,9 @@ namespace KaplaoGames.Client
 
     public static bool CanLocalPlayerToggleRole()
     {
+      if (KaplaoDuelClientEvents.IsInDuelMatch)
+        return false;
+
       if (WorldSession.IsBrowsePlaySession || (Server.LevelSessionServer.Instance != null && Server.LevelSessionServer.Instance.isBrowsePlaySession))
         return false;
 

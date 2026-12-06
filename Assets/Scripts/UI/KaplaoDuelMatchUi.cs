@@ -74,6 +74,7 @@ namespace KaplaoGames.UI
         int lastSentLoadedRound = -1;
         Coroutine mapLoadedCoroutine;
         bool editorHudHidden;
+        string lastMapListFingerprint;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void RegisterHooks()
@@ -101,8 +102,6 @@ namespace KaplaoGames.UI
         static void OnAnyDuelEvent(KaplaoDuelMatchStatePayload state)
         {
             EnsureInstance();
-            if (instance != null && state != null)
-                instance.ApplyState(state);
         }
 
         public static void EnsureInstance()
@@ -114,7 +113,16 @@ namespace KaplaoGames.UI
             if (instance != null)
                 return;
 
-            Canvas canvas = FindFirstObjectByType<Canvas>();
+            Canvas canvas = null;
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (c != null && c.isActiveAndEnabled && c.renderMode != RenderMode.WorldSpace)
+                {
+                    canvas = c;
+                    if (c.renderMode == RenderMode.ScreenSpaceOverlay)
+                        break;
+                }
+            }
             if (canvas == null)
                 return;
 
@@ -234,14 +242,19 @@ namespace KaplaoGames.UI
                     : string.Format(Loc("Waiting for {0} to pick"), string.IsNullOrWhiteSpace(state.pickerNickname) ? "Opponent" : state.pickerNickname);
 
                 if (mapSelectHeaderText != null)
-                    mapSelectHeaderText.text = $"{roundStr} — {turnStr}".ToUpperInvariant();
+                    mapSelectHeaderText.text = $"{roundStr} - {turnStr}".ToUpperInvariant();
                 if (mapSelectTimerText != null)
                     mapSelectTimerText.text = $"{Mathf.CeilToInt(Mathf.Max(0f, state.phaseTimeRemaining))}s";
 
                 if (!state.isMyPickTurn)
                     pickSentThisTurn = false;
 
-                RebuildMapList(state);
+                string fp = $"{phase}|{state.roundNumber}|{state.isMyPickTurn}|{pickSentThisTurn}|{selectedRankFilter}|{state.playedMapIds?.Length ?? 0}|{KaplaoDuelClientEvents.CachedMapCatalog?.Length ?? 0}";
+                if (fp != lastMapListFingerprint)
+                {
+                    lastMapListFingerprint = fp;
+                    RebuildMapList(state);
+                }
             }
             else if (string.Equals(phase, "LoadingMap", StringComparison.OrdinalIgnoreCase))
             {
@@ -265,7 +278,7 @@ namespace KaplaoGames.UI
                     loadingOppStatusText.color = state.opponentMapLoaded ? KaplaoUiTheme.TokenAccentSuccess : KaplaoUiTheme.TokenAccentPrimary;
                 }
 
-                if (lastSentLoadedRound != state.roundNumber && mapLoadedCoroutine == null)
+                if (state.serverMapReady && lastSentLoadedRound != state.roundNumber && mapLoadedCoroutine == null)
                     mapLoadedCoroutine = StartCoroutine(SendMapLoadedAfterSettle(state.roundNumber));
             }
             else if (string.Equals(phase, "Countdown", StringComparison.OrdinalIgnoreCase))
@@ -716,8 +729,9 @@ namespace KaplaoGames.UI
             var img = go.GetComponent<Image>();
             img.sprite = KaplaoUiSprites.Rect(2);
             img.type = Image.Type.Sliced;
-            img.color = bgNormal;
+            img.color = Color.white;
             KaplaoUiStyler.EnsureChildBorder(go.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
+            go.AddComponent<UiButtonLeanScale>();
             var btn = go.GetComponent<Button>();
             var cb = btn.colors;
             cb.normalColor = bgNormal;

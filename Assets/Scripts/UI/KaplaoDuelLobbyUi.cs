@@ -86,6 +86,7 @@ namespace KaplaoGames.UI
                 KaplaoDuelService.SendQueueAction("leave", null, null);
         }
 
+        int lastDisplayedSearchSec = -1;
         void Update()
         {
             if (!isOpen || !isSearching || isConnecting)
@@ -93,7 +94,12 @@ namespace KaplaoGames.UI
 
             searchElapsedSec += Time.unscaledDeltaTime;
             pollTimerSec += Time.unscaledDeltaTime;
-            UpdateQueueUi();
+            int secInt = Mathf.FloorToInt(searchElapsedSec);
+            if (secInt != lastDisplayedSearchSec)
+            {
+                lastDisplayedSearchSec = secInt;
+                UpdateQueueUi();
+            }
 
             if (pollTimerSec >= PollIntervalSec)
             {
@@ -296,7 +302,7 @@ namespace KaplaoGames.UI
             KaplaoDuelStatsDto s = latestProfile.stats ?? new KaplaoDuelStatsDto();
             if (matchesValueText != null) matchesValueText.text = s.matchesPlayed.ToString();
             if (wlValueText != null) wlValueText.text = $"{s.wins} - {s.losses}";
-            if (winrateValueText != null) winrateValueText.text = $"{s.winratePercent}%";
+            if (winrateValueText != null) winrateValueText.text = $"{s.winratePercent:0.#}%";
             if (streakValueText != null) streakValueText.text = s.bestWinStreak.ToString();
 
             RenderRecentMatches(latestProfile.recentMatches);
@@ -750,10 +756,11 @@ namespace KaplaoGames.UI
             var img = go.GetComponent<Image>();
             img.sprite = KaplaoUiSprites.Rect(2);
             img.type = Image.Type.Sliced;
-            img.color = bgNormal;
+            img.color = Color.white;
 
             KaplaoUiStyler.EnsureChildBorder(go.transform, 2, 2, KaplaoUiTheme.TokenInkBorder);
             KaplaoUiStyler.EnsureHardShadow(go, new Vector2(4f, -4f), KaplaoUiTheme.TokenInkBorder);
+            go.AddComponent<UiButtonLeanScale>();
 
             var btn = go.GetComponent<Button>();
             var cb = btn.colors;

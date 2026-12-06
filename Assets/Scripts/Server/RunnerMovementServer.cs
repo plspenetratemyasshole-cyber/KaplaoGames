@@ -226,6 +226,21 @@ namespace KaplaoGames.Server
         }
 
         [Server]
+        public void ServerTeleportToDuelSpawn(Vector2 spawnPos)
+        {
+            syncedSpawnPosition = spawnPos;
+            respawnInvulnerableUntil = 0f;
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector2.zero;
+                rb.position = spawnPos;
+            }
+            transform.position = spawnPos;
+            if (connectionToClient != null)
+                TargetConfirmSpikeDeath(connectionToClient, syncedSpawnPosition, playEffects: false);
+        }
+
+        [Server]
         public void RespawnAtSpawn(Vector2? deathPosition = null)
         {
             if (Time.time < respawnInvulnerableUntil)
@@ -957,6 +972,7 @@ namespace KaplaoGames.Server
                    !tile.IsSpike &&
                    !tile.IsKeyframe &&
                    !tile.IsExecutor &&
+                   !tile.IsDuelFinish &&
                    !tile.HasNoHitbox;
         }
 

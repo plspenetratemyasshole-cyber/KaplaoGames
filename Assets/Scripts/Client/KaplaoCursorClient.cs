@@ -601,6 +601,9 @@ namespace KaplaoGames.Client
 
                     if (keyboard.digit8Key.wasPressedThisFrame)
                         toolMode = KaplaoToolMode.Executor;
+
+                    if (keyboard.digit9Key.wasPressedThisFrame)
+                        toolMode = KaplaoToolMode.DuelFinish;
                 }
 
                 if (keyboard.digit1Key.wasPressedThisFrame)
@@ -923,6 +926,7 @@ namespace KaplaoGames.Client
                     6 => KaplaoToolMode.Particle,
                     7 => KaplaoToolMode.Keyframe,
                     8 => KaplaoToolMode.Executor,
+                    9 => KaplaoToolMode.DuelFinish,
                     _ => toolMode
                 };
             }

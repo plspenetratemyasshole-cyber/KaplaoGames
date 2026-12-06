@@ -205,6 +205,18 @@ export async function getDuelMapPayload(mapId: string): Promise<{ map: DuelMapMe
 }
 
 function checkHasFinishTile(levelJson: string): boolean {
+  try {
+    const parsed = JSON.parse(levelJson);
+    const tiles = Array.isArray(parsed?.tiles) ? parsed.tiles : [];
+    for (const tile of tiles) {
+      if (!tile || typeof tile !== "object") continue;
+      if (tile.type === 7 || String(tile.type ?? "").toLowerCase() === "duelfinish") {
+        return true;
+      }
+    }
+  } catch {
+    // Fallback to string check below
+  }
   const lower = levelJson.toLowerCase();
   return lower.includes("duelfinish") || lower.includes("duel_finish") || lower.includes("\"finish\"");
 }
@@ -482,13 +494,20 @@ export async function getPlayerDuelProfile(email: string): Promise<{
     return { stats: emptyStats, recentMatches: [], hostOnline: false, activeMapCount: 0 };
   }
 
-  const [statsRes, matchesRes, hostStatus, activeMaps] = await Promise.all([
+  const [statsRes, matchesARes, matchesBRes, hostStatus, activeMaps] = await Promise.all([
     sb.from("kaplao_duel_stats").select("*").eq("email", normEmail).maybeSingle(),
     sb
       .from("kaplao_duel_matches")
       .select("id, player_a_email, player_a_nickname, player_b_email, player_b_nickname, score_a, score_b, winner_email, finish_reason, rounds_log, created_at")
       .eq("status", "completed")
-      .or(`player_a_email.ilike.${normEmail},player_b_email.ilike.${normEmail}`)
+      .eq("player_a_email", normEmail)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    sb
+      .from("kaplao_duel_matches")
+      .select("id, player_a_email, player_a_nickname, player_b_email, player_b_nickname, score_a, score_b, winner_email, finish_reason, rounds_log, created_at")
+      .eq("status", "completed")
+      .eq("player_b_email", normEmail)
       .order("created_at", { ascending: false })
       .limit(20),
     isDuelHostOnline(),
@@ -516,8 +535,19 @@ export async function getPlayerDuelProfile(email: string): Promise<{
   }
 
   const recentMatches: DuelRecentMatchForPlayer[] = [];
-  if (matchesRes.data && !matchesRes.error) {
-    for (const m of matchesRes.data) {
+  const mergedMap = new Map<string, typeof matchesARes.data extends (infer T)[] | null ? T : never>();
+  if (matchesARes.data && !matchesARes.error) {
+    for (const m of matchesARes.data) mergedMap.set(String(m.id), m);
+  }
+  if (matchesBRes.data && !matchesBRes.error) {
+    for (const m of matchesBRes.data) mergedMap.set(String(m.id), m);
+  }
+  const mergedMatches = Array.from(mergedMap.values())
+    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
+    .slice(0, 20);
+
+  if (mergedMatches.length > 0) {
+    for (const m of mergedMatches) {
       const isPlayerA = normalizeEmail(String(m.player_a_email ?? "")) === normEmail;
       const myScore = isPlayerA ? Number(m.score_a ?? 0) : Number(m.score_b ?? 0);
       const opponentScore = isPlayerA ? Number(m.score_b ?? 0) : Number(m.score_a ?? 0);

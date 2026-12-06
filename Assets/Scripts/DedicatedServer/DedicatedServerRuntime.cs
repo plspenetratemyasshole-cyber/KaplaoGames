@@ -544,9 +544,8 @@ namespace KaplaoGames.DedicatedServer
                 return false;
             }
 
-            manager.maxConnections = 4;
             WorldSession.Clear();
-            manager.StartServer();
+            manager.StartDedicatedServer(ActiveConfig.port, ActiveConfig.UseTcpTransport, 4);
             serverStartedUtc = DateTime.UtcNow;
 
             DedicatedServerLogBuffer.LogInfo(

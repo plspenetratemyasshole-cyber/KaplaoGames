@@ -12,6 +12,7 @@ namespace KaplaoGames.Shared
         public string description;
         public string rank;
         public int rankOrder;
+        public string updatedAt;
     }
 
     [Serializable]
@@ -46,6 +47,7 @@ namespace KaplaoGames.Shared
         public string currentMapId;
         public string currentMapTitle;
         public string currentMapRank;
+        public bool serverMapReady;
         public bool myMapLoaded;
         public bool opponentMapLoaded;
         public float countdownSeconds;

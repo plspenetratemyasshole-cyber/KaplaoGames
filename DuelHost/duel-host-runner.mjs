@@ -90,6 +90,8 @@ function spawnMatchServer(match) {
   const args = [
     "-batchmode",
     "-nographics",
+    "-logFile",
+    "-",
     "-duel",
     "-port",
     String(port),
@@ -182,17 +184,19 @@ function spawnMatchServer(match) {
     activeMatches.delete(match.matchId);
     console.log(`${prefix} Exited (code=${code}, signal=${signal})`);
 
-    if (!entry.readyReported && !shuttingDown) {
+    if (!shuttingDown) {
       void postJson("/api/game/duels/match-cancel", {
         matchId: match.matchId,
-        reason: "host_error",
+        reason: entry.readyReported ? "host_exit" : "host_error",
       });
     }
   });
 }
 
+let isPolling = false;
 async function pollLoop() {
-  if (shuttingDown) return;
+  if (shuttingDown || isPolling) return;
+  isPolling = true;
   try {
     const availableSlots = Math.max(0, maxConcurrentMatches - activeMatches.size);
     const res = await postJson("/api/game/duels/host-poll", {
@@ -213,6 +217,8 @@ async function pollLoop() {
     }
   } catch (err) {
     console.error("[DuelHost] host-poll error:", err.message);
+  } finally {
+    isPolling = false;
   }
 }
 
@@ -226,6 +232,10 @@ setInterval(() => {
       try {
         entry.child.kill("SIGKILL");
       } catch {}
+      void postJson("/api/game/duels/match-cancel", {
+        matchId,
+        reason: "timeout",
+      });
     }
   }
 }, 15_000);

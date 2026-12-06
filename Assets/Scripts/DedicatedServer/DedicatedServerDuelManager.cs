@@ -74,6 +74,7 @@ namespace KaplaoGames.DedicatedServer
         string matchWinnerNickname = string.Empty;
         string matchWinnerEmail = string.Empty;
         string finishReason = string.Empty;
+        bool serverMapReady;
 
         string MapCacheDir => Path.Combine(Application.persistentDataPath, "DuelMapCache");
 
@@ -235,8 +236,17 @@ namespace KaplaoGames.DedicatedServer
                 case DuelPhase.Racing:
                     if (phaseTimer <= 0f)
                     {
-                        DedicatedServerLogBuffer.LogWarn("[DuelManager] Racing safety timeout reached; ending match as draw.");
-                        AwardMatchEnd(null, "timeout");
+                        if (scoreA != scoreB)
+                        {
+                            NetworkPlayer leader = scoreA > scoreB ? playerA : playerB;
+                            DedicatedServerLogBuffer.LogWarn("[DuelManager] Racing safety timeout reached; awarding match to score leader.");
+                            AwardMatchEnd(leader, "timeout");
+                        }
+                        else
+                        {
+                            DedicatedServerLogBuffer.LogWarn("[DuelManager] Racing safety timeout reached with tied score; cancelling match.");
+                            StartCoroutine(CancelAndQuitRoutine("timeout", 0));
+                        }
                     }
                     else if (Time.unscaledTime - lastBroadcastTime >= 0.5f)
                     {
@@ -373,7 +383,7 @@ namespace KaplaoGames.DedicatedServer
 
         public void ServerHandleClientMapLoaded(NetworkPlayer sender, int clientRoundNumber)
         {
-            if (currentPhase != DuelPhase.LoadingMap || sender == null)
+            if (currentPhase != DuelPhase.LoadingMap || !serverMapReady || sender == null)
                 return;
 
             if (clientRoundNumber != roundNumber)
@@ -451,6 +461,7 @@ namespace KaplaoGames.DedicatedServer
 
             loadedA = false;
             loadedB = false;
+            serverMapReady = false;
             SetPlayersFrozen(true);
             BroadcastState();
 
@@ -459,7 +470,10 @@ namespace KaplaoGames.DedicatedServer
 
         IEnumerator DownloadAndLoadMapRoutine(KaplaoDuelMapEntry map)
         {
-            string mapJson = TryReadCachedMap(map.id);
+            string cacheKey = string.IsNullOrEmpty(map.updatedAt)
+                ? map.id
+                : $"{map.id}_{map.updatedAt.GetHashCode():X8}";
+            string mapJson = TryReadCachedMap(cacheKey);
             if (string.IsNullOrEmpty(mapJson))
             {
                 string url = $"{GetWebsiteUrl()}/api/game/duels/maps/{UnityWebRequest.EscapeURL(map.id)}";
@@ -474,8 +488,10 @@ namespace KaplaoGames.DedicatedServer
 
                     if (req.result == UnityWebRequest.Result.Success && req.downloadHandler != null)
                     {
-                        mapJson = req.downloadHandler.text;
-                        TryWriteCachedMap(map.id, mapJson);
+                        string rawBody = req.downloadHandler.text;
+                        mapJson = UnwrapLevelJson(rawBody);
+                        if (!string.IsNullOrEmpty(mapJson))
+                            TryWriteCachedMap(cacheKey, mapJson);
                     }
                     else
                     {
@@ -484,6 +500,7 @@ namespace KaplaoGames.DedicatedServer
                 }
             }
 
+            bool loadedOk = false;
             if (!string.IsNullOrEmpty(mapJson))
             {
                 try
@@ -492,6 +509,7 @@ namespace KaplaoGames.DedicatedServer
                     if (data != null && LevelGridServer.Instance != null)
                     {
                         LevelGridServer.Instance.ImportLevelData(data);
+                        loadedOk = true;
                     }
                 }
                 catch (Exception ex)
@@ -500,19 +518,51 @@ namespace KaplaoGames.DedicatedServer
                 }
             }
 
+            if (!loadedOk)
+            {
+                DedicatedServerLogBuffer.LogError($"[DuelManager] Map '{map.id}' failed to load; cancelling match.");
+                StartCoroutine(CancelAndQuitRoutine("map_load_failed", 1));
+                yield break;
+            }
+
             if (LevelSessionServer.Instance != null)
                 LevelSessionServer.Instance.ServerSetRunnersCanInteract(false);
 
             TeleportRunnersToSpawn();
+            serverMapReady = true;
             BroadcastState();
+        }
+
+        static string UnwrapLevelJson(string rawBody)
+        {
+            if (string.IsNullOrEmpty(rawBody))
+                return null;
+
+            try
+            {
+                var obj = Newtonsoft.Json.Linq.JObject.Parse(rawBody);
+                if (obj.TryGetValue("levelJson", out var levelJsonToken) && levelJsonToken != null)
+                    return levelJsonToken.ToString();
+                if (obj.TryGetValue("tiles", out _))
+                    return rawBody;
+            }
+            catch (Exception ex)
+            {
+                DedicatedServerLogBuffer.LogError($"[DuelManager] Failed to parse map JSON envelope: {ex.Message}");
+            }
+
+            return rawBody;
         }
 
         void TeleportRunnersToSpawn()
         {
-            Vector3 spawnPos = Vector3.zero;
-            var startPos = FindFirstObjectByType<NetworkStartPosition>();
-            if (startPos != null)
-                spawnPos = startPos.transform.position;
+            Vector3 spawnPos = RunnerSpawnPoint.GetPosition();
+            if (Mathf.Approximately(spawnPos.x, 0f) && Mathf.Approximately(spawnPos.y, 0f))
+            {
+                var startPos = FindFirstObjectByType<NetworkStartPosition>();
+                if (startPos != null)
+                    spawnPos = startPos.transform.position;
+            }
 
             TeleportRunner(playerA, spawnPos);
             TeleportRunner(playerB, spawnPos);
@@ -524,7 +574,7 @@ namespace KaplaoGames.DedicatedServer
                 return;
 
             if (player.TryGetComponent(out RunnerMovementServer movement))
-                movement.RespawnAtSpawn(spawnPos);
+                movement.ServerTeleportToDuelSpawn(spawnPos);
             else
                 player.transform.position = spawnPos;
         }
@@ -709,6 +759,7 @@ namespace KaplaoGames.DedicatedServer
                 currentMapId = currentMapId,
                 currentMapTitle = currentMapTitle,
                 currentMapRank = currentMapRank,
+                serverMapReady = serverMapReady,
                 myMapLoaded = isPlayerA ? loadedA : loadedB,
                 opponentMapLoaded = isPlayerA ? loadedB : loadedA,
                 countdownSeconds = currentPhase == DuelPhase.Countdown ? Mathf.Max(0f, phaseTimer) : 0f,

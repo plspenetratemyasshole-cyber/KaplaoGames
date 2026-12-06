@@ -160,12 +160,13 @@ begin
     and last_heartbeat_at < now() - interval '15 seconds';
 
   -- 2. Cancel stale unallocated matches (> 45s in allocating)
+  --    and zombie ready/in_progress matches (> 30 minutes)
   update kaplao_duel_matches
   set status = 'cancelled',
       finish_reason = 'timeout',
       ended_at = now()
-  where status = 'allocating'
-    and created_at < now() - interval '45 seconds';
+  where (status = 'allocating' and created_at < now() - interval '45 seconds')
+     or (status in ('ready', 'in_progress') and created_at < now() - interval '30 minutes');
 
   delete from kaplao_duel_queue q
   where q.match_id is not null
@@ -439,6 +440,11 @@ begin
 
   v_email_a := lower(trim(v_match.player_a_email));
   v_email_b := lower(trim(v_match.player_b_email));
+
+  if v_winner <> v_email_a and v_winner <> v_email_b then
+    return query select false, 'Invalid winner email.'::text;
+    return;
+  end if;
 
   if v_winner = v_email_a then
     v_loser := v_email_b;

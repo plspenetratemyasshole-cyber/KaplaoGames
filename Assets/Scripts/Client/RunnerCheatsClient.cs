@@ -1,5 +1,6 @@
 using System.Collections;
 using KaplaoGames.Server;
+using KaplaoGames.Shared;
 using KaplaoGames.UI;
 using Mirror;
 using UnityEngine;
@@ -59,7 +60,7 @@ namespace KaplaoGames.Client
             if (!NetworkClient.active || !isOwnedLocalRunner())
                 return;
 
-            if (!MobileControlsConfig.IsCheatsEnabled)
+            if (KaplaoDuelClientEvents.IsInDuelMatch || !MobileControlsConfig.IsCheatsEnabled)
             {
                 RestoreFlyPhysicsIfNeeded();
                 RestoreColliderIfNeeded();
