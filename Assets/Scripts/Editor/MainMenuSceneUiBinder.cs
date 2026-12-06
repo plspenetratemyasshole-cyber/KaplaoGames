@@ -1,6 +1,8 @@
 #if UNITY_EDITOR
 using System.Text;
+using KaplaoGames.Client;
 using KaplaoGames.Network;
+using KaplaoGames.Shared;
 using KaplaoGames.UI;
 using TMPro;
 using UnityEditor;
@@ -197,7 +199,61 @@ namespace KaplaoGames.Editor
                 SceneUiBinderUtility.MarkDirty(shopUi, scene);
             }
 
+            EnsureShopLocalizedLabels(root, scene);
             Debug.Log(report.ToString());
+        }
+
+        public static void EnsureShopLocalizedLabels(Transform root, Scene scene)
+        {
+            if (root == null)
+                return;
+
+            BindLocalizedText(
+                root.Find("MainPanel/MainMenuButtonsGroup/ShopButton/Text") ??
+                root.Find("MainPanel/ShopButton/Text"),
+                "Shop & Rewards",
+                scene);
+
+            Transform shopPanel = root.Find("ShopPanel");
+            if (shopPanel == null)
+                return;
+
+            BindLocalizedText(shopPanel.Find("Header/Title"), "KapCoins Shop", scene);
+            BindLocalizedText(shopPanel.Find("Header/RefreshButton/Text"), "Refresh", scene);
+            BindLocalizedText(shopPanel.Find("Header/CloseButton/Text"), "Close", scene);
+            BindLocalizedText(shopPanel.Find("TabsRow/TabShopButton/Text"), "Shop", scene);
+            BindLocalizedText(shopPanel.Find("TabsRow/TabInventoryButton/Text"), "Inventory", scene);
+            BindLocalizedText(shopPanel.Find("TabsRow/TabRewardsButton/Text"), "Rewards", scene);
+            BindLocalizedText(shopPanel.Find("TabsRow/TabMarketButton/Text"), "Marketplace", scene);
+            BindLocalizedText(shopPanel.Find("GuestNoticePanel/GuestMessage"), "Shop Guest Notice", scene);
+            BindLocalizedText(shopPanel.Find("GuestNoticePanel/SignInButton/Text"), "Shop Sign In", scene);
+        }
+
+        static void BindLocalizedText(Transform target, string key, Scene scene)
+        {
+            if (target == null || string.IsNullOrWhiteSpace(key))
+                return;
+
+            TextMeshProUGUI tmp = target.GetComponent<TextMeshProUGUI>();
+            if (tmp == null)
+                return;
+
+            LocalizedText loc = target.GetComponent<LocalizedText>() ?? target.gameObject.AddComponent<LocalizedText>();
+            SerializedObject so = new SerializedObject(loc);
+            SerializedProperty keyProp = so.FindProperty("localizationKey");
+            if (keyProp != null && keyProp.stringValue != key)
+            {
+                keyProp.stringValue = key;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                SceneUiBinderUtility.MarkDirty(loc, scene);
+            }
+
+            string localized = GameLocalization.Get(key);
+            if (!string.IsNullOrWhiteSpace(localized) && tmp.text != localized)
+            {
+                tmp.text = localized;
+                SceneUiBinderUtility.MarkDirty(tmp, scene);
+            }
         }
     }
 }

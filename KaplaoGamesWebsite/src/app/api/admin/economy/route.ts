@@ -4,6 +4,7 @@ import {
   adjustBalance,
   createCatalogItem,
   deleteCatalogItem,
+  getAdminPlayerInventory,
   getEconomySettings,
   getRecentEconomyTransactions,
   grantInventoryItem,
@@ -13,6 +14,7 @@ import {
   normalizeItemRarity,
   normalizeItemType,
   resolveRequestSession,
+  revokeInventoryItem,
   updateCatalogItem,
   updateEconomySettings,
   type ItemRarity,
@@ -68,22 +70,25 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const emailFilter = url.searchParams.get("email") || "";
+    const playerEmail = (url.searchParams.get("playerEmail") || "").trim().toLowerCase();
     const txTypeFilter = url.searchParams.get("txType") || "";
     const limitParam = Number(url.searchParams.get("limit") || 100);
 
-    const [catalog, settings, transactions, presetNames, users, wallets, marketOverview] = await Promise.all([
-      listCatalogItems(),
-      getEconomySettings(),
-      getRecentEconomyTransactions({
-        email: emailFilter,
-        txType: txTypeFilter,
-        limit: Number.isFinite(limitParam) ? limitParam : 100,
-      }),
-      listAllNicknamePresetNames(),
-      listUsers(),
-      listAllWallets(),
-      getAdminMarketAndTradeOverview(),
-    ]);
+    const [catalog, settings, transactions, presetNames, users, wallets, marketOverview, playerInventory] =
+      await Promise.all([
+        listCatalogItems(),
+        getEconomySettings(),
+        getRecentEconomyTransactions({
+          email: emailFilter,
+          txType: txTypeFilter,
+          limit: Number.isFinite(limitParam) ? limitParam : 100,
+        }),
+        listAllNicknamePresetNames(),
+        listUsers(),
+        listAllWallets(),
+        getAdminMarketAndTradeOverview(),
+        playerEmail ? getAdminPlayerInventory(playerEmail) : Promise.resolve([]),
+      ]);
 
     const walletByEmail = new Map(wallets.map((w) => [w.email.toLowerCase(), w]));
     const players = users
@@ -106,6 +111,7 @@ export async function GET(request: Request) {
       settings,
       transactions,
       players,
+      playerInventory,
       marketListings: marketOverview.activeListings,
       tradeHistory: marketOverview.recentTrades,
       rarities: ITEM_RARITIES,
@@ -176,6 +182,26 @@ export async function POST(request: Request) {
 
       const item = await grantInventoryItem(email, itemId, "admin");
       return NextResponse.json({ ok: true, item });
+    }
+
+    if (action === "revoke_item") {
+      const inventoryItemId = String(body.inventoryItemId || "").trim();
+      if (!inventoryItemId) {
+        return NextResponse.json({ error: "inventoryItemId is required." }, { status: 400 });
+      }
+
+      const res = await revokeInventoryItem(inventoryItemId);
+      if (!res.ok) {
+        return NextResponse.json({ ok: false, error: res.error || "Failed to revoke item." }, { status: 400 });
+      }
+
+      return NextResponse.json({
+        ok: true,
+        revokedItemId: res.revokedItemId,
+        ownerEmail: res.ownerEmail,
+        itemId: res.itemId,
+        unequippedPreset: Boolean(res.unequippedPreset),
+      });
     }
 
     if (action === "force_cancel_listing") {

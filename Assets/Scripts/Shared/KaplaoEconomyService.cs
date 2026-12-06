@@ -109,8 +109,8 @@ namespace KaplaoGames.Shared
         public string itemType = string.Empty;
         public string targetKey = string.Empty;
         public string rarity = "common";
-        public string sellerEmail = string.Empty;
         public string sellerNickname = string.Empty;
+        public bool isMine;
         public long price;
         public int feePercent;
         public long feeAmount;
@@ -410,12 +410,20 @@ namespace KaplaoGames.Shared
                 yield break;
             }
 
+            string requestToken = PlayerSession.AuthToken.Trim();
             string url = ResolveWebsiteUrl() + "/api/economy/me";
             using (UnityWebRequest req = UnityWebRequest.Get(url))
             {
-                req.SetRequestHeader("Authorization", "Bearer " + PlayerSession.AuthToken.Trim());
+                req.SetRequestHeader("Authorization", "Bearer " + requestToken);
                 req.timeout = 12;
                 yield return req.SendWebRequest();
+
+                if (!PlayerSession.IsLoggedIn ||
+                    !string.Equals(PlayerSession.AuthToken?.Trim(), requestToken, StringComparison.Ordinal))
+                {
+                    onError?.Invoke("Session changed.");
+                    yield break;
+                }
 
                 string body = req.downloadHandler != null ? req.downloadHandler.text : string.Empty;
                 if (req.result != UnityWebRequest.Result.Success)
@@ -755,15 +763,29 @@ namespace KaplaoGames.Shared
                 yield break;
             }
 
+            string requestToken = PlayerSession.AuthToken?.Trim() ?? string.Empty;
+            if (!PlayerSession.IsLoggedIn || string.IsNullOrEmpty(requestToken))
+            {
+                onError?.Invoke("Not signed in.");
+                yield break;
+            }
+
             byte[] bytes = Encoding.UTF8.GetBytes(json ?? "{}");
             using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
             {
                 req.uploadHandler = new UploadHandlerRaw(bytes);
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
-                req.SetRequestHeader("Authorization", "Bearer " + PlayerSession.AuthToken.Trim());
+                req.SetRequestHeader("Authorization", "Bearer " + requestToken);
                 req.timeout = 12;
                 yield return req.SendWebRequest();
+
+                if (!PlayerSession.IsLoggedIn ||
+                    !string.Equals(PlayerSession.AuthToken?.Trim(), requestToken, StringComparison.Ordinal))
+                {
+                    onError?.Invoke("Session changed.");
+                    yield break;
+                }
 
                 string body = req.downloadHandler != null ? req.downloadHandler.text : string.Empty;
                 if (req.result != UnityWebRequest.Result.Success)

@@ -7,6 +7,7 @@ import {
   normalizeNicknamePresetName,
 } from "@/lib/player-roles";
 import { normalizeNicknamePresetStyle } from "@/lib/nickname-preset-style";
+import { createCatalogItem, listCatalogItems } from "@/lib/economy";
 import {
   addNicknamePreset,
   listAllNicknamePresetNames,
@@ -63,6 +64,35 @@ export async function POST(request: Request) {
 
     const style = body.style ? normalizeNicknamePresetStyle(body.style) : undefined;
     const preset = await addNicknamePreset(name, session.email, style);
+
+    // Auto-create a draft catalog entry (not in shop, tradeable) if missing so admins can grant/sell immediately.
+    const catalogId = `preset:${preset.name}`;
+    try {
+      const existingCatalog = await listCatalogItems();
+      if (!existingCatalog.some((c) => c.id === catalogId)) {
+        const displayName =
+          preset.name
+            .split("_")
+            .filter(Boolean)
+            .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+            .join(" ") || preset.name;
+        await createCatalogItem({
+          id: catalogId,
+          itemType: "nickname_preset",
+          targetKey: preset.name,
+          displayName,
+          description: "",
+          rarity: "epic",
+          shopPrice: null,
+          isAvailableInShop: false,
+          isTradeable: true,
+          sortOrder: 100,
+        });
+      }
+    } catch (catalogErr) {
+      console.warn("[admin/nickname-presets POST] catalog auto-create skipped:", catalogErr);
+    }
+
     return NextResponse.json({ ok: true, preset });
   } catch (error) {
     console.error(error);

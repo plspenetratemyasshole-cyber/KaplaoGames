@@ -218,8 +218,6 @@ namespace KaplaoGames.Client
             label.color = Color.white;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Overflow;
-            // Outline is applied via material; custom privilege fonts break with leftover outline.
-            label.outlineWidth = 0f;
 
             if (TMP_Settings.defaultFontAsset != null)
                 NicknameStyle.AssignFont(label, TMP_Settings.defaultFontAsset);

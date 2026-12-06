@@ -31,6 +31,8 @@ namespace KaplaoGames.UI
         // Invite Popup
         GameObject inviteRoot;
         TextMeshProUGUI inviteText;
+        TextMeshProUGUI inviteAcceptButtonText;
+        TextMeshProUGUI inviteDeclineButtonText;
         string activeInviteTradeId;
         string activeInviteRequesterNick;
         float activeInviteExpireAt;
@@ -43,7 +45,10 @@ namespace KaplaoGames.UI
         Transform inventoryListContent;
         Transform myOfferListContent;
         Transform partnerOfferListContent;
+        TextMeshProUGUI leftColumnHeaderText;
+        TextMeshProUGUI centerColumnHeaderText;
         TextMeshProUGUI partnerColumnHeaderText;
+        TextMeshProUGUI coinsLabelText;
         TMP_InputField coinsInputField;
         TextMeshProUGUI myLockBadgeText;
         TextMeshProUGUI partnerCoinsBadgeText;
@@ -53,6 +58,7 @@ namespace KaplaoGames.UI
         Button confirmButton;
         TextMeshProUGUI confirmButtonText;
         Button cancelButton;
+        TextMeshProUGUI cancelButtonText;
 
         readonly List<GameObject> spawnedInventoryRows = new List<GameObject>();
         readonly List<GameObject> spawnedMyOfferRows = new List<GameObject>();
@@ -66,6 +72,14 @@ namespace KaplaoGames.UI
         bool hasPendingCoinEdit;
         float pendingCoinSendAt;
         long lastSentCoins;
+        bool hasCachedActionButtonState;
+        string lastBtnPhase;
+        bool lastMyLocked;
+        bool lastPartnerLocked;
+        bool lastMyConfirmed;
+        bool lastAnyOffered;
+        int lastCountdownSec = -1;
+        int lastInviteCountdownSec = -1;
 
         public static void ShowInvite(string tradeId, string requesterNickname, float expiresInSeconds)
         {
@@ -192,10 +206,82 @@ namespace KaplaoGames.UI
                 hostCanvas = GetComponentInParent<Canvas>();
         }
 
+        void OnEnable()
+        {
+            LanguagePreference.Changed += OnLanguageChanged;
+        }
+
+        void OnDisable()
+        {
+            LanguagePreference.Changed -= OnLanguageChanged;
+            hasPendingCoinEdit = false;
+        }
+
         void OnDestroy()
         {
+            LanguagePreference.Changed -= OnLanguageChanged;
             if (instance == this)
                 instance = null;
+        }
+
+        void OnLanguageChanged()
+        {
+            if (this == null)
+                return;
+
+            if (inviteAcceptButtonText != null)
+                inviteAcceptButtonText.text = GameLocalization.Get("Accept");
+            if (inviteDeclineButtonText != null)
+                inviteDeclineButtonText.text = GameLocalization.Get("Decline");
+
+            if (inviteRoot != null && inviteRoot.activeSelf && inviteText != null)
+            {
+                lastInviteCountdownSec = -1;
+                int sec = Mathf.Max(1, Mathf.CeilToInt(activeInviteExpireAt - Time.unscaledTime));
+                inviteText.text = GameLocalization.Format("Trade Invite Countdown", activeInviteRequesterNick, sec);
+            }
+
+            if (leftColumnHeaderText != null)
+                leftColumnHeaderText.text = GameLocalization.Get("My Inventory");
+            if (centerColumnHeaderText != null)
+                centerColumnHeaderText.text = GameLocalization.Get("My Offer");
+            if (coinsLabelText != null)
+                coinsLabelText.text = GameLocalization.Get("Add KC Label");
+            if (cancelButtonText != null)
+                cancelButtonText.text = GameLocalization.Get("Action Cancel");
+
+            if (isModalOpen && sessionData != null && currentState != null)
+            {
+                if (headerTitleText != null)
+                    headerTitleText.text = GameLocalization.Format("Trade With", sessionData.partnerNickname ?? string.Empty);
+                if (headerBalanceText != null)
+                    headerBalanceText.text = GameLocalization.Format("Balance Label", KaplaoEconomyService.FormatKc(sessionData.myBalance));
+                if (partnerColumnHeaderText != null)
+                    partnerColumnHeaderText.text = GameLocalization.Format("Partner Offer With Name", sessionData.partnerNickname ?? string.Empty);
+
+                ResetActionButtonCache();
+                RebuildTradeColumns();
+                UpdateActionButtons();
+            }
+            else
+            {
+                if (headerTitleText != null)
+                    headerTitleText.text = GameLocalization.Get("Trade Header");
+                if (headerBalanceText != null)
+                    headerBalanceText.text = GameLocalization.Format("Balance Label", "0 KC");
+                if (partnerColumnHeaderText != null)
+                    partnerColumnHeaderText.text = GameLocalization.Get("Partner Offer");
+                if (partnerCoinsBadgeText != null)
+                    partnerCoinsBadgeText.text = GameLocalization.Format("Offered KC Label", "0 KC");
+                if (myLockBadgeText != null)
+                    myLockBadgeText.text = GameLocalization.Get("Trade My Editing");
+                if (partnerLockBadgeText != null)
+                    partnerLockBadgeText.text = GameLocalization.Get("Trade Partner Choosing");
+                if (lockButtonText != null)
+                    lockButtonText.text = GameLocalization.Get("Trade Lock");
+                if (confirmButtonText != null)
+                    confirmButtonText.text = GameLocalization.Get("Trade Confirm");
+            }
         }
 
         void Update()
@@ -211,7 +297,11 @@ namespace KaplaoGames.UI
                 else if (inviteText != null)
                 {
                     int sec = Mathf.CeilToInt(rem);
-                    inviteText.text = $"Игрок {activeInviteRequesterNick} предлагает обмен ({sec}с)";
+                    if (sec != lastInviteCountdownSec)
+                    {
+                        lastInviteCountdownSec = sec;
+                        inviteText.text = GameLocalization.Format("Trade Invite Countdown", activeInviteRequesterNick, sec);
+                    }
                 }
             }
 
@@ -233,11 +323,14 @@ namespace KaplaoGames.UI
         {
             EnsureInviteUi();
             activeInviteTradeId = tradeId;
-            activeInviteRequesterNick = string.IsNullOrWhiteSpace(requesterNick) ? "Игрок" : requesterNick;
+            activeInviteRequesterNick = string.IsNullOrWhiteSpace(requesterNick)
+                ? GameLocalization.Get("Player Fallback")
+                : requesterNick;
             activeInviteExpireAt = Time.unscaledTime + Mathf.Max(1f, expiresInSeconds);
+            lastInviteCountdownSec = Mathf.CeilToInt(Mathf.Max(1f, expiresInSeconds));
 
             if (inviteText != null)
-                inviteText.text = $"Игрок {activeInviteRequesterNick} предлагает обмен ({Mathf.CeilToInt(expiresInSeconds)}с)";
+                inviteText.text = GameLocalization.Format("Trade Invite Countdown", activeInviteRequesterNick, lastInviteCountdownSec);
 
             transform.SetAsLastSibling();
             inviteRoot.SetActive(true);
@@ -273,17 +366,18 @@ namespace KaplaoGames.UI
             hasPendingCoinEdit = false;
 
             if (headerTitleText != null)
-                headerTitleText.text = $"Обмен с {payload.partnerNickname}";
+                headerTitleText.text = GameLocalization.Format("Trade With", payload.partnerNickname ?? string.Empty);
             if (headerBalanceText != null)
-                headerBalanceText.text = $"Баланс: {KaplaoEconomyService.FormatKc(payload.myBalance)}";
+                headerBalanceText.text = GameLocalization.Format("Balance Label", KaplaoEconomyService.FormatKc(payload.myBalance));
             if (partnerColumnHeaderText != null)
-                partnerColumnHeaderText.text = $"Предложение {payload.partnerNickname}";
+                partnerColumnHeaderText.text = GameLocalization.Format("Partner Offer With Name", payload.partnerNickname ?? string.Empty);
 
             isModalOpen = true;
             transform.SetAsLastSibling();
             modalBackdrop.SetActive(true);
             modalBackdrop.transform.SetAsLastSibling();
 
+            ResetActionButtonCache();
             SyncCoinsInputFromServer(currentState.myOfferedCoins);
             RebuildTradeColumns();
             UpdateConfirmTiming();
@@ -325,6 +419,8 @@ namespace KaplaoGames.UI
             sessionData = null;
             currentState = null;
             activeInviteTradeId = null;
+            lastInviteCountdownSec = -1;
+            ResetActionButtonCache();
 
             if (inviteRoot != null)
                 inviteRoot.SetActive(false);
@@ -371,7 +467,7 @@ namespace KaplaoGames.UI
             KaplaoTradeItemSnapshot[] myInv = sessionData.myInventory ?? Array.Empty<KaplaoTradeItemSnapshot>();
             if (myInv.Length == 0)
             {
-                CreateListInfoRow(inventoryListContent, spawnedInventoryRows, "Нет предметов для обмена");
+                CreateListInfoRow(inventoryListContent, spawnedInventoryRows, GameLocalization.Get("Trade No Items"));
             }
             else
             {
@@ -384,7 +480,7 @@ namespace KaplaoGames.UI
                         inventoryListContent,
                         spawnedInventoryRows,
                         item,
-                        selected ? "✓ В сделке" : "+ Добавить",
+                        selected ? GameLocalization.Get("Trade In Offer") : GameLocalization.Get("Trade Add Item"),
                         selected,
                         interactable: !executing,
                         onClick: () => OnInventoryItemClicked(item.id));
@@ -395,7 +491,7 @@ namespace KaplaoGames.UI
             KaplaoTradeItemSnapshot[] myOffered = currentState.myOfferedItems ?? Array.Empty<KaplaoTradeItemSnapshot>();
             if (myOffered.Length == 0)
             {
-                CreateListInfoRow(myOfferListContent, spawnedMyOfferRows, "Предметы не выбраны");
+                CreateListInfoRow(myOfferListContent, spawnedMyOfferRows, GameLocalization.Get("Trade None Selected"));
             }
             else
             {
@@ -407,7 +503,7 @@ namespace KaplaoGames.UI
                         myOfferListContent,
                         spawnedMyOfferRows,
                         item,
-                        "Убрать",
+                        GameLocalization.Get("Trade Remove Item"),
                         highlighted: true,
                         interactable: !executing,
                         onClick: () => OnInventoryItemClicked(item.id));
@@ -418,7 +514,7 @@ namespace KaplaoGames.UI
             KaplaoTradeItemSnapshot[] partnerOffered = currentState.partnerOfferedItems ?? Array.Empty<KaplaoTradeItemSnapshot>();
             if (partnerOffered.Length == 0)
             {
-                CreateListInfoRow(partnerOfferListContent, spawnedPartnerOfferRows, "Партнёр не выбрал предметы");
+                CreateListInfoRow(partnerOfferListContent, spawnedPartnerOfferRows, GameLocalization.Get("Trade Partner None"));
             }
             else
             {
@@ -438,15 +534,15 @@ namespace KaplaoGames.UI
             }
 
             if (partnerCoinsBadgeText != null)
-                partnerCoinsBadgeText.text = $"Предложено KC: {KaplaoEconomyService.FormatKc(currentState.partnerOfferedCoins)}";
+                partnerCoinsBadgeText.text = GameLocalization.Format("Offered KC Label", KaplaoEconomyService.FormatKc(currentState.partnerOfferedCoins));
 
             if (myLockBadgeText != null)
             {
                 myLockBadgeText.text = currentState.myConfirmed
-                    ? "Статус: Подтверждено ✓"
+                    ? GameLocalization.Get("Trade My Confirmed")
                     : currentState.myLocked
-                        ? "Статус: Зафиксировано 🔒"
-                        : "Статус: Редактирование";
+                        ? GameLocalization.Get("Trade My Locked")
+                        : GameLocalization.Get("Trade My Editing");
                 myLockBadgeText.color = currentState.myConfirmed
                     ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f)
                     : currentState.myLocked
@@ -457,10 +553,10 @@ namespace KaplaoGames.UI
             if (partnerLockBadgeText != null)
             {
                 partnerLockBadgeText.text = currentState.partnerConfirmed
-                    ? "Партнёр: Подтвердил ✓"
+                    ? GameLocalization.Get("Trade Partner Confirmed")
                     : currentState.partnerLocked
-                        ? "Партнёр: Зафиксировал 🔒"
-                        : "Партнёр: Выбирает...";
+                        ? GameLocalization.Get("Trade Partner Locked")
+                        : GameLocalization.Get("Trade Partner Choosing");
                 partnerLockBadgeText.color = currentState.partnerConfirmed
                     ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f)
                     : currentState.partnerLocked
@@ -472,12 +568,59 @@ namespace KaplaoGames.UI
                 coinsInputField.interactable = !executing;
         }
 
+        void ResetActionButtonCache()
+        {
+            hasCachedActionButtonState = false;
+            lastBtnPhase = null;
+            lastMyLocked = false;
+            lastPartnerLocked = false;
+            lastMyConfirmed = false;
+            lastAnyOffered = false;
+            lastCountdownSec = -1;
+        }
+
         void UpdateActionButtons()
         {
             if (currentState == null)
                 return;
 
-            bool executing = string.Equals(currentState.phase, "Executing", StringComparison.OrdinalIgnoreCase);
+            string phase = currentState.phase ?? string.Empty;
+            bool executing = string.Equals(phase, "Executing", StringComparison.OrdinalIgnoreCase);
+            bool myLocked = currentState.myLocked;
+            bool partnerLocked = currentState.partnerLocked;
+            bool myConfirmed = currentState.myConfirmed;
+            bool anyOffered =
+                (currentState.myOfferedItems != null && currentState.myOfferedItems.Length > 0) ||
+                (currentState.partnerOfferedItems != null && currentState.partnerOfferedItems.Length > 0) ||
+                currentState.myOfferedCoins > 0 ||
+                currentState.partnerOfferedCoins > 0;
+
+            int countdownSec = 0;
+            if (!executing && !myConfirmed && myLocked && partnerLocked)
+            {
+                float rem = confirmReadyUnscaledTime - Time.unscaledTime;
+                if (rem > 0f)
+                    countdownSec = Mathf.CeilToInt(rem);
+            }
+
+            if (hasCachedActionButtonState &&
+                string.Equals(phase, lastBtnPhase, StringComparison.OrdinalIgnoreCase) &&
+                myLocked == lastMyLocked &&
+                partnerLocked == lastPartnerLocked &&
+                myConfirmed == lastMyConfirmed &&
+                anyOffered == lastAnyOffered &&
+                countdownSec == lastCountdownSec)
+            {
+                return;
+            }
+
+            hasCachedActionButtonState = true;
+            lastBtnPhase = phase;
+            lastMyLocked = myLocked;
+            lastPartnerLocked = partnerLocked;
+            lastMyConfirmed = myConfirmed;
+            lastAnyOffered = anyOffered;
+            lastCountdownSec = countdownSec;
 
             if (cancelButton != null)
                 cancelButton.interactable = !executing;
@@ -485,14 +628,14 @@ namespace KaplaoGames.UI
             if (lockButton != null && lockButtonText != null)
             {
                 lockButton.interactable = !executing;
-                if (currentState.myLocked)
+                if (myLocked)
                 {
-                    lockButtonText.text = "Разблокировать";
+                    lockButtonText.text = GameLocalization.Get("Trade Unlock");
                     KaplaoUiStyler.StyleButton(lockButton, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
                 }
                 else
                 {
-                    lockButtonText.text = "Зафиксировать (Lock)";
+                    lockButtonText.text = GameLocalization.Get("Trade Lock");
                     KaplaoUiStyler.StyleButton(lockButton, KaplaoButtonVariant.Primary, forceReplaceSprite: true);
                 }
             }
@@ -502,44 +645,35 @@ namespace KaplaoGames.UI
                 if (executing)
                 {
                     confirmButton.interactable = false;
-                    confirmButtonText.text = "Выполнение обмена...";
+                    confirmButtonText.text = GameLocalization.Get("Trade Executing");
                     KaplaoUiStyler.StyleButton(confirmButton, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
                 }
-                else if (currentState.myConfirmed)
+                else if (myConfirmed)
                 {
                     confirmButton.interactable = false;
-                    confirmButtonText.text = "Ожидание партнёра...";
+                    confirmButtonText.text = GameLocalization.Get("Trade Waiting Partner");
                     KaplaoUiStyler.StyleButton(confirmButton, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
                 }
-                else if (!currentState.myLocked || !currentState.partnerLocked)
+                else if (!myLocked || !partnerLocked)
                 {
                     confirmButton.interactable = false;
-                    confirmButtonText.text = "Подтвердить обмен";
+                    confirmButtonText.text = GameLocalization.Get("Trade Confirm");
                     KaplaoUiStyler.StyleButton(confirmButton, KaplaoButtonVariant.Ghost, forceReplaceSprite: true);
+                }
+                else if (countdownSec > 0)
+                {
+                    confirmButton.interactable = false;
+                    confirmButtonText.text = GameLocalization.Format("Trade Confirm Countdown", countdownSec);
+                    KaplaoUiStyler.StyleButton(confirmButton, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
                 }
                 else
                 {
-                    float rem = confirmReadyUnscaledTime - Time.unscaledTime;
-                    if (rem > 0f)
-                    {
-                        confirmButton.interactable = false;
-                        confirmButtonText.text = $"Подтвердить ({Mathf.CeilToInt(rem)}с)...";
-                        KaplaoUiStyler.StyleButton(confirmButton, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
-                    }
-                    else
-                    {
-                        bool anyOffered =
-                            (currentState.myOfferedItems != null && currentState.myOfferedItems.Length > 0) ||
-                            (currentState.partnerOfferedItems != null && currentState.partnerOfferedItems.Length > 0) ||
-                            currentState.myOfferedCoins > 0 ||
-                            currentState.partnerOfferedCoins > 0;
-                        confirmButton.interactable = anyOffered;
-                        confirmButtonText.text = "Подтвердить обмен";
-                        KaplaoUiStyler.StyleButton(
-                            confirmButton,
-                            anyOffered ? KaplaoButtonVariant.Success : KaplaoButtonVariant.Ghost,
-                            forceReplaceSprite: true);
-                    }
+                    confirmButton.interactable = anyOffered;
+                    confirmButtonText.text = GameLocalization.Get("Trade Confirm");
+                    KaplaoUiStyler.StyleButton(
+                        confirmButton,
+                        anyOffered ? KaplaoButtonVariant.Success : KaplaoButtonVariant.Ghost,
+                        forceReplaceSprite: true);
                 }
             }
         }
@@ -608,6 +742,8 @@ namespace KaplaoGames.UI
         {
             if (!isModalOpen || sessionData == null || currentState == null)
                 return;
+            if (string.Equals(currentState.phase, "Executing", StringComparison.OrdinalIgnoreCase))
+                return;
 
             FlushPendingCoinInput();
             LocalNetworkPlayer()?.CmdTradeSetLock(sessionData.tradeId, !currentState.myLocked);
@@ -617,6 +753,15 @@ namespace KaplaoGames.UI
         {
             if (!isModalOpen || sessionData == null || currentState == null)
                 return;
+            if (string.Equals(currentState.phase, "Executing", StringComparison.OrdinalIgnoreCase) ||
+                currentState.myConfirmed || !currentState.myLocked || !currentState.partnerLocked ||
+                Time.unscaledTime < confirmReadyUnscaledTime)
+            {
+                return;
+            }
+
+            if (confirmButton != null)
+                confirmButton.interactable = false;
 
             LocalNetworkPlayer()?.CmdTradeConfirm(sessionData.tradeId);
         }
@@ -659,7 +804,7 @@ namespace KaplaoGames.UI
             inviteText = CreateText(
                 inviteRoot.transform,
                 "InviteLabel",
-                "Предложение обмена",
+                GameLocalization.Get("Trade Invite Title"),
                 14.5f,
                 FontStyles.Bold,
                 new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f),
@@ -673,7 +818,7 @@ namespace KaplaoGames.UI
             Button acceptBtn = CreateStyledButton(
                 inviteRoot.transform,
                 "AcceptButton",
-                "Принять",
+                GameLocalization.Get("Accept"),
                 KaplaoButtonVariant.Success,
                 new Vector2(0f, 0f),
                 new Vector2(0.49f, 0.44f),
@@ -688,11 +833,12 @@ namespace KaplaoGames.UI
                         LocalNetworkPlayer()?.CmdRespondTradeInvite(tid, true);
                 });
             acceptBtn.interactable = true;
+            inviteAcceptButtonText = acceptBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
 
             Button declineBtn = CreateStyledButton(
                 inviteRoot.transform,
                 "DeclineButton",
-                "Отклонить",
+                GameLocalization.Get("Decline"),
                 KaplaoButtonVariant.Danger,
                 new Vector2(0.51f, 0f),
                 new Vector2(1f, 0.44f),
@@ -707,6 +853,7 @@ namespace KaplaoGames.UI
                         LocalNetworkPlayer()?.CmdRespondTradeInvite(tid, false);
                 });
             declineBtn.interactable = true;
+            inviteDeclineButtonText = declineBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
 
             inviteRoot.SetActive(false);
         }
@@ -744,18 +891,19 @@ namespace KaplaoGames.UI
             hRt.offsetMin = new Vector2(20f, -62f);
             hRt.offsetMax = new Vector2(-20f, -12f);
 
-            headerTitleText = CreateText(header.transform, "Title", "Обмен", 22f, FontStyles.Bold,
+            headerTitleText = CreateText(header.transform, "Title", GameLocalization.Get("Trade Header"), 22f, FontStyles.Bold,
                 new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f),
                 new Vector2(0f, 0f), new Vector2(0.55f, 1f), Vector2.zero, Vector2.zero);
             headerTitleText.alignment = TextAlignmentOptions.MidlineLeft;
 
-            headerBalanceText = CreateText(header.transform, "Balance", "Баланс: 0 KC", 15f, FontStyles.Bold,
+            headerBalanceText = CreateText(header.transform, "Balance", GameLocalization.Format("Balance Label", "0 KC"), 15f, FontStyles.Bold,
                 new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
                 new Vector2(0.55f, 0f), new Vector2(0.84f, 1f), Vector2.zero, new Vector2(-10f, 0f));
             headerBalanceText.alignment = TextAlignmentOptions.MidlineRight;
 
-            cancelButton = CreateStyledButton(header.transform, "CancelButton", "Отмена", KaplaoButtonVariant.Danger,
+            cancelButton = CreateStyledButton(header.transform, "CancelButton", GameLocalization.Get("Action Cancel"), KaplaoButtonVariant.Danger,
                 new Vector2(0.85f, 0.1f), new Vector2(1f, 0.9f), Vector2.zero, Vector2.zero, OnCancelClicked);
+            cancelButtonText = cancelButton.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
 
             // 3 Columns Container
             GameObject columnsRow = new GameObject("ColumnsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -774,39 +922,41 @@ namespace KaplaoGames.UI
             hlg.childForceExpandHeight = true;
 
             // Left Column: My Inventory
-            GameObject leftCol = CreateColumnCard(columnsRow.transform, "LeftInventoryCol", "Мой инвентарь");
+            GameObject leftCol = CreateColumnCard(columnsRow.transform, "LeftInventoryCol", GameLocalization.Get("My Inventory"));
+            leftColumnHeaderText = leftCol.transform.Find("ColHeader")?.GetComponent<TextMeshProUGUI>();
             inventoryListContent = CreateScrollContent(leftCol.transform, 14f, -42f);
 
             // Center Column: My Offer
-            GameObject centerCol = CreateColumnCard(columnsRow.transform, "CenterMyOfferCol", "Моё предложение");
+            GameObject centerCol = CreateColumnCard(columnsRow.transform, "CenterMyOfferCol", GameLocalization.Get("My Offer"));
+            centerColumnHeaderText = centerCol.transform.Find("ColHeader")?.GetComponent<TextMeshProUGUI>();
             myOfferListContent = CreateScrollContent(centerCol.transform, 108f, -42f);
 
-            TextMeshProUGUI coinsLbl = CreateText(centerCol.transform, "CoinsLabel", "Добавить KC:", 13f, FontStyles.Bold,
+            coinsLabelText = CreateText(centerCol.transform, "CoinsLabel", GameLocalization.Get("Add KC Label"), 13f, FontStyles.Bold,
                 new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
                 new Vector2(0f, 0f), new Vector2(0.45f, 0f), new Vector2(12f, 44f), new Vector2(-4f, 76f));
-            coinsLbl.alignment = TextAlignmentOptions.MidlineLeft;
+            coinsLabelText.alignment = TextAlignmentOptions.MidlineLeft;
 
             coinsInputField = CreateIntegerInput(centerCol.transform, "MyCoinsInput", "0",
                 new Vector2(0.45f, 0f), new Vector2(1f, 0f), new Vector2(4f, 44f), new Vector2(-12f, 78f));
             coinsInputField.onValueChanged.AddListener(OnCoinsInputChanged);
             coinsInputField.onEndEdit.AddListener(OnCoinsInputEndEdit);
 
-            myLockBadgeText = CreateText(centerCol.transform, "MyLockBadge", "Статус: Редактирование", 13f, FontStyles.Bold,
+            myLockBadgeText = CreateText(centerCol.transform, "MyLockBadge", GameLocalization.Get("Trade My Editing"), 13f, FontStyles.Bold,
                 new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f),
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 10f), new Vector2(-12f, 38f));
             myLockBadgeText.alignment = TextAlignmentOptions.MidlineLeft;
 
             // Right Column: Partner Offer
-            GameObject rightCol = CreateColumnCard(columnsRow.transform, "RightPartnerOfferCol", "Предложение партнёра");
+            GameObject rightCol = CreateColumnCard(columnsRow.transform, "RightPartnerOfferCol", GameLocalization.Get("Partner Offer"));
             partnerColumnHeaderText = rightCol.transform.Find("ColHeader")?.GetComponent<TextMeshProUGUI>();
             partnerOfferListContent = CreateScrollContent(rightCol.transform, 82f, -42f);
 
-            partnerCoinsBadgeText = CreateText(rightCol.transform, "PartnerCoinsBadge", "Предложено KC: 0 KC", 14.5f, FontStyles.Bold,
+            partnerCoinsBadgeText = CreateText(rightCol.transform, "PartnerCoinsBadge", GameLocalization.Format("Offered KC Label", "0 KC"), 14.5f, FontStyles.Bold,
                 new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 42f), new Vector2(-12f, 74f));
             partnerCoinsBadgeText.alignment = TextAlignmentOptions.MidlineLeft;
 
-            partnerLockBadgeText = CreateText(rightCol.transform, "PartnerLockBadge", "Партнёр: Выбирает...", 13f, FontStyles.Bold,
+            partnerLockBadgeText = CreateText(rightCol.transform, "PartnerLockBadge", GameLocalization.Get("Trade Partner Choosing"), 13f, FontStyles.Bold,
                 new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f),
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 10f), new Vector2(-12f, 38f));
             partnerLockBadgeText.alignment = TextAlignmentOptions.MidlineLeft;
@@ -820,11 +970,11 @@ namespace KaplaoGames.UI
             bbRt.offsetMin = new Vector2(18f, 14f);
             bbRt.offsetMax = new Vector2(-18f, 62f);
 
-            lockButton = CreateStyledButton(bottomBar.transform, "LockButton", "Зафиксировать (Lock)", KaplaoButtonVariant.Primary,
+            lockButton = CreateStyledButton(bottomBar.transform, "LockButton", GameLocalization.Get("Trade Lock"), KaplaoButtonVariant.Primary,
                 new Vector2(0f, 0f), new Vector2(0.49f, 1f), Vector2.zero, new Vector2(-6f, 0f), OnLockClicked);
             lockButtonText = lockButton.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
 
-            confirmButton = CreateStyledButton(bottomBar.transform, "ConfirmButton", "Подтвердить обмен", KaplaoButtonVariant.Ghost,
+            confirmButton = CreateStyledButton(bottomBar.transform, "ConfirmButton", GameLocalization.Get("Trade Confirm"), KaplaoButtonVariant.Ghost,
                 new Vector2(0.51f, 0f), new Vector2(1f, 1f), new Vector2(6f, 0f), Vector2.zero, OnConfirmClicked);
             confirmButtonText = confirmButton.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
 
@@ -933,7 +1083,9 @@ namespace KaplaoGames.UI
                 : new Color(0x17 / 255f, 0x20 / 255f, 0x36 / 255f, 0.94f);
             KaplaoUiStyler.EnsureChildBorder(row.transform, 8, 1, new Color(rarityCol.r, rarityCol.g, rarityCol.b, highlighted ? 0.95f : 0.5f));
 
-            string typeTag = item.itemType == "skin" ? "Скин" : "Пресет";
+            string typeTag = string.Equals(item.itemType, "skin", StringComparison.OrdinalIgnoreCase)
+                ? GameLocalization.Get("Skin Short")
+                : GameLocalization.Get("Preset Short");
             TextMeshProUGUI nameTmp = CreateText(
                 row.transform,
                 "Name",
@@ -952,7 +1104,7 @@ namespace KaplaoGames.UI
             TextMeshProUGUI rarityTmp = CreateText(
                 row.transform,
                 "Rarity",
-                item.rarity.ToUpperInvariant(),
+                LocalizeRarity(item.rarity),
                 10.5f,
                 FontStyles.Bold,
                 rarityCol,
@@ -1139,6 +1291,23 @@ namespace KaplaoGames.UI
             }
 
             return TMP_Settings.defaultFontAsset;
+        }
+
+        static string LocalizeRarity(string rarity)
+        {
+            switch ((rarity ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "rare":
+                    return GameLocalization.Get("Rarity Rare");
+                case "epic":
+                    return GameLocalization.Get("Rarity Epic");
+                case "legendary":
+                    return GameLocalization.Get("Rarity Legendary");
+                case "mythic":
+                    return GameLocalization.Get("Rarity Mythic");
+                default:
+                    return GameLocalization.Get("Rarity Common");
+            }
         }
 
         static Color GetRarityColor(string rarity)

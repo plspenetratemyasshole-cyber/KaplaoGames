@@ -46,6 +46,7 @@ namespace KaplaoGames.UI
 
             KaplaoNicknamePresetCatalog.RequestRefresh();
             KaplaoNicknamePresetCatalog.Changed += OnNicknamePresetsChanged;
+            LanguagePreference.Changed += OnLanguageChanged;
         }
 
         void OnDisable()
@@ -54,9 +55,16 @@ namespace KaplaoGames.UI
                 moderateChatButton.onClick.RemoveListener(OnModerateChatClicked);
 
             KaplaoNicknamePresetCatalog.Changed -= OnNicknamePresetsChanged;
+            LanguagePreference.Changed -= OnLanguageChanged;
         }
 
         void OnNicknamePresetsChanged()
+        {
+            lastPlayersFingerprint = null;
+            nextRefreshTime = 0f;
+        }
+
+        void OnLanguageChanged()
         {
             lastPlayersFingerprint = null;
             nextRefreshTime = 0f;
@@ -425,7 +433,7 @@ namespace KaplaoGames.UI
 
             if (tradeBtn != null)
             {
-                SetButtonLabel(tradeBtn, "Трейд");
+                SetButtonLabel(tradeBtn, GameLocalization.Get("Trade"));
                 if (nameLabel != null && nameLabel.font != null)
                 {
                     TextMeshProUGUI tradeText = tradeBtn.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();

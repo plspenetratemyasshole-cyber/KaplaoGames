@@ -201,6 +201,7 @@ export default function ShopPage() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const saved =
       localStorage.getItem("kaplao.account.token") ||
       localStorage.getItem("kaplao.admin.token") ||
@@ -212,9 +213,16 @@ export default function ShopPage() {
     setToken(saved);
     fetchOverview(saved)
       .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load shop.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to load shop.");
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchOverview]);
 
   useEffect(() => {
@@ -232,7 +240,7 @@ export default function ShopPage() {
   }, [data, nowMs]);
 
   async function handleBuy(item: ShopCatalogItem) {
-    if (!token) return;
+    if (!token || busyKey) return;
     setBusyKey(`buy:${item.id}`);
     try {
       const res = await fetch("/api/economy/shop/buy", {
@@ -257,7 +265,7 @@ export default function ShopPage() {
   }
 
   async function handleEquipPreset(presetName: string) {
-    if (!token) return;
+    if (!token || busyKey) return;
     setBusyKey(`equip:${presetName}`);
     try {
       const res = await fetch("/api/economy/equip", {
@@ -286,7 +294,7 @@ export default function ShopPage() {
   }
 
   async function handleCancelListedItem(inv: InventoryItem) {
-    if (!token) return;
+    if (!token || busyKey) return;
     setBusyKey(`cancel:${inv.id}`);
     try {
       const res = await fetch("/api/market/cancel", {
@@ -311,7 +319,7 @@ export default function ShopPage() {
   }
 
   async function handleClaimDaily() {
-    if (!token) return;
+    if (!token || busyKey) return;
     setBusyKey("daily");
     try {
       const res = await fetch("/api/economy/rewards/daily", {
@@ -338,7 +346,7 @@ export default function ShopPage() {
   }
 
   async function handleClaimSocial(platform: SocialPlatform) {
-    if (!token) return;
+    if (!token || busyKey) return;
     setBusyKey(`social:${platform}`);
     try {
       const res = await fetch("/api/economy/rewards/social", {
@@ -369,9 +377,9 @@ export default function ShopPage() {
       if (shopFilter !== "all" && item.itemType !== shopFilter) return false;
       if (
         q &&
-        !item.displayName.toLowerCase().includes(q) &&
-        !item.targetKey.toLowerCase().includes(q) &&
-        !item.description.toLowerCase().includes(q)
+        !(item.displayName ?? "").toLowerCase().includes(q) &&
+        !(item.targetKey ?? "").toLowerCase().includes(q) &&
+        !(item.description ?? "").toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -1093,7 +1101,7 @@ export default function ShopPage() {
         onClose={() => setSellInventoryItemId(null)}
         onSuccess={() => {
           setSellInventoryItemId(null);
-          void fetchOverview(token);
+          void fetchOverview(token).catch(() => {});
         }}
       />
     </>

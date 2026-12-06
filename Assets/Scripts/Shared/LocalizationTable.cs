@@ -75,5 +75,21 @@ namespace KaplaoGames.Shared
 
             return table.Get(key, LanguagePreference.SelectedLanguage);
         }
+
+        public static string Format(string key, params object[] args)
+        {
+            string template = Get(key);
+            if (args == null || args.Length == 0)
+                return template;
+
+            try
+            {
+                return string.Format(template, args);
+            }
+            catch (FormatException)
+            {
+                return template;
+            }
+        }
     }
 }

@@ -24,6 +24,8 @@ namespace KaplaoGames.DedicatedServer
         public const int MaxItemsPerSide = 8;
         public const float InviteTimeoutSeconds = 30f;
         public const float AntiScamLockDelaySeconds = 2.0f;
+        const int DirectTradeOpenMaxChars = 12000;
+        const int TradeOpenChunkChars = 4000;
 
         public static DedicatedServerTradeManager Instance { get; private set; }
 
@@ -214,13 +216,13 @@ namespace KaplaoGames.DedicatedServer
                 return;
             }
 
-            if (IsConnectionBusy(requester.connectionToClient))
+            if (IsConnectionBusy(requester.connectionToClient) || IsAccountBusy(requester.accountEmail))
             {
                 SendFeedback(requester.connectionToClient, true, "У вас уже есть активный обмен или запрос.");
                 return;
             }
 
-            if (IsConnectionBusy(target.connectionToClient))
+            if (IsConnectionBusy(target.connectionToClient) || IsAccountBusy(target.accountEmail))
             {
                 SendFeedback(requester.connectionToClient, true, $"Игрок {target.displayName} сейчас занят другим обменом.");
                 return;
@@ -286,7 +288,10 @@ namespace KaplaoGames.DedicatedServer
                 return;
             }
 
-            if (IsConnectionBusy(invite.RequesterConn) || IsConnectionBusy(invite.TargetConn))
+            if (IsConnectionBusy(invite.RequesterConn) ||
+                IsConnectionBusy(invite.TargetConn) ||
+                IsAccountBusy(requester.accountEmail) ||
+                IsAccountBusy(responder.accountEmail))
             {
                 SendFeedback(responder.connectionToClient, true, "Один из игроков уже участвует в обмене.");
                 SendFeedback(invite.RequesterConn, true, "Один из игроков уже участвует в обмене.");
@@ -451,7 +456,8 @@ namespace KaplaoGames.DedicatedServer
             {
                 pendingInvites.Remove(tradeId);
                 SendFeedback(invite.RequesterConn, true, "Приглашение на обмен отменено.");
-                ResolvePlayer(invite.TargetConn)?.TargetTradeClosed(invite.TargetConn, "Приглашение отменено.");
+                if (IsConnConnected(invite.TargetConn))
+                    ResolvePlayer(invite.TargetConn)?.TargetTradeClosed(invite.TargetConn, "Приглашение отменено.");
                 return;
             }
 
@@ -596,6 +602,42 @@ namespace KaplaoGames.DedicatedServer
                 TradeSession s = kv.Value;
                 if (s != null && (s.SideA.Conn == conn || s.SideB.Conn == conn))
                     return true;
+            }
+
+            NetworkPlayer player = ResolvePlayer(conn);
+            if (player != null && IsAccountBusy(player.accountEmail))
+                return true;
+
+            return false;
+        }
+
+        bool IsAccountBusy(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                return false;
+
+            string clean = email.Trim();
+            foreach (var kv in pendingInvites)
+            {
+                PendingInvite inv = kv.Value;
+                if (inv != null &&
+                    (string.Equals(inv.RequesterEmail, clean, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(inv.TargetEmail, clean, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return true;
+                }
+            }
+
+            foreach (var kv in activeSessions)
+            {
+                TradeSession s = kv.Value;
+                if (s == null)
+                    continue;
+                if (string.Equals(s.SideA?.Email, clean, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(s.SideB?.Email, clean, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
 
             return false;
@@ -877,6 +919,9 @@ namespace KaplaoGames.DedicatedServer
 
         void SendSessionOpened(TradeSide viewer, TradeSide partner, TradeSession session)
         {
+            if (viewer == null || partner == null || session == null || !IsConnConnected(viewer.Conn))
+                return;
+
             NetworkPlayer np = ResolvePlayer(viewer.Conn);
             if (np == null)
                 return;
@@ -889,7 +934,25 @@ namespace KaplaoGames.DedicatedServer
                 myInventory = viewer.SnapshotItems.ToArray(),
                 state = BuildStateForViewer(viewer, partner, session)
             };
-            np.TargetTradeSessionOpened(viewer.Conn, JsonConvert.SerializeObject(dto));
+
+            string json = JsonConvert.SerializeObject(dto);
+            if (json.Length <= DirectTradeOpenMaxChars && Encoding.UTF8.GetByteCount(json) <= DirectTradeOpenMaxChars)
+            {
+                np.TargetTradeSessionOpened(viewer.Conn, json);
+                return;
+            }
+
+            np.TargetTradeSessionOpenBegin(viewer.Conn, session.TradeId, json.Length);
+            int offset = 0;
+            while (offset < json.Length)
+            {
+                int length = Math.Min(TradeOpenChunkChars, json.Length - offset);
+                if (length > 1 && offset + length < json.Length && char.IsHighSurrogate(json[offset + length - 1]))
+                    length--;
+                np.TargetTradeSessionOpenChunk(viewer.Conn, session.TradeId, json.Substring(offset, length));
+                offset += length;
+            }
+            np.TargetTradeSessionOpenFinish(viewer.Conn, session.TradeId);
         }
 
         void BroadcastTradeState(TradeSession session)
@@ -966,7 +1029,7 @@ namespace KaplaoGames.DedicatedServer
 
         static bool IsConnConnected(NetworkConnectionToClient conn)
         {
-            return conn != null && conn.isReady && conn.identity != null;
+            return NetworkServer.active && conn != null && conn.isReady && conn.identity != null;
         }
 
         static NetworkPlayer ResolvePlayer(NetworkConnectionToClient conn)

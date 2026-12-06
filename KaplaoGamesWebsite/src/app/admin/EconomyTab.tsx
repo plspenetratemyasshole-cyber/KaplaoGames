@@ -109,6 +109,22 @@ type PlayerBalanceRow = {
   totalSpent: number;
 };
 
+type PlayerInventoryItem = {
+  id: string;
+  ownerEmail: string;
+  itemId: string;
+  itemType: ItemType;
+  targetKey: string;
+  displayName: string;
+  description: string;
+  rarity: ItemRarity;
+  shopPrice: number | null;
+  status: "owned" | "listed" | "in_trade";
+  isTradeable: boolean;
+  acquiredVia: "shop" | "admin" | "market" | "trade" | "reward";
+  acquiredAt: string;
+};
+
 type EconomyTabProps = {
   token: string;
 };
@@ -167,8 +183,10 @@ export function EconomyTab({ token }: EconomyTabProps) {
   const [editTradeable, setEditTradeable] = useState(true);
   const [editSortOrder, setEditSortOrder] = useState(100);
 
-  // Player grant form
+  // Player grant form & inventory
   const [selectedPlayerEmail, setSelectedPlayerEmail] = useState("");
+  const [playerInventory, setPlayerInventory] = useState<PlayerInventoryItem[]>([]);
+  const [playerInventoryLoading, setPlayerInventoryLoading] = useState(false);
   const [adjustAmount, setAdjustAmount] = useState<number>(100);
   const [adjustReason, setAdjustReason] = useState("");
   const [grantItemId, setGrantItemId] = useState("");
@@ -182,13 +200,18 @@ export function EconomyTab({ token }: EconomyTabProps) {
   const [txTypeFilter, setTxTypeFilter] = useState("");
 
   const loadData = useCallback(
-    async (emailFilter = txEmailFilter, txType = txTypeFilter) => {
+    async (
+      emailFilter = txEmailFilter,
+      txType = txTypeFilter,
+      playerEmail = selectedPlayerEmail
+    ) => {
       if (!token) return;
       setLoading(true);
       try {
         const params = new URLSearchParams({ limit: "100" });
         if (emailFilter.trim()) params.set("email", emailFilter.trim().toLowerCase());
         if (txType) params.set("txType", txType);
+        if (playerEmail.trim()) params.set("playerEmail", playerEmail.trim().toLowerCase());
 
         const res = await fetch(`/api/admin/economy?${params.toString()}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -205,6 +228,11 @@ export function EconomyTab({ token }: EconomyTabProps) {
         setTradeHistory(data.tradeHistory ?? []);
         setSkinOptions(data.skinOptions ?? []);
         setPresetOptions(data.presetOptions ?? []);
+        if (playerEmail.trim()) {
+          setPlayerInventory(data.playerInventory ?? []);
+        } else {
+          setPlayerInventory([]);
+        }
         if (data.settings) {
           settingsForm.setFieldsValue(data.settings);
           setSettingsPreview(data.settings);
@@ -215,13 +243,46 @@ export function EconomyTab({ token }: EconomyTabProps) {
         setLoading(false);
       }
     },
-    [token, settingsForm, txEmailFilter, txTypeFilter]
+    [token, settingsForm, txEmailFilter, txTypeFilter, selectedPlayerEmail]
+  );
+
+  const loadPlayerInventory = useCallback(
+    async (email: string) => {
+      const clean = email.trim().toLowerCase();
+      if (!token || !clean) {
+        setPlayerInventory([]);
+        return;
+      }
+      setPlayerInventoryLoading(true);
+      try {
+        const params = new URLSearchParams({ limit: "1", playerEmail: clean });
+        const res = await fetch(`/api/admin/economy?${params.toString()}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load player inventory");
+        }
+        setPlayerInventory(data.playerInventory ?? []);
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : "Не удалось загрузить инвентарь игрока");
+        setPlayerInventory([]);
+      } finally {
+        setPlayerInventoryLoading(false);
+      }
+    },
+    [token]
   );
 
   useEffect(() => {
-    void loadData("", "");
+    void loadData("", "", "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  useEffect(() => {
+    void loadPlayerInventory(selectedPlayerEmail);
+  }, [selectedPlayerEmail, loadPlayerInventory]);
 
   const targetKeyOptions = useMemo(() => {
     if (newItemType === "skin") return skinOptions;
@@ -229,6 +290,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }, [newItemType, skinOptions, presetOptions]);
 
   async function onCreateItem() {
+    if (saving) return;
     if (!newTargetKey.trim()) {
       message.warning("Выберите скин или пресет ника.");
       return;
@@ -256,7 +318,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to create catalog item");
-      message.success(`Товар "${data.item.displayName}" добавлен в каталог.`);
+      message.success(`Товар "${data.item?.displayName ?? (newDisplayName.trim() || newTargetKey)}" добавлен в каталог.`);
       setNewDisplayName("");
       setNewDescription("");
       setNewTargetKey("");
@@ -269,6 +331,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }
 
   async function onQuickPatchItem(item: CatalogItem, patch: Partial<CatalogItem>) {
+    if (saving) return;
     setSaving(true);
     try {
       const res = await fetch("/api/admin/economy", {
@@ -292,8 +355,8 @@ export function EconomyTab({ token }: EconomyTabProps) {
 
   function openEditModal(item: CatalogItem) {
     setEditingItem(item);
-    setEditDisplayName(item.displayName);
-    setEditDescription(item.description);
+    setEditDisplayName(item.displayName ?? "");
+    setEditDescription(item.description ?? "");
     setEditRarity(item.rarity);
     setEditPrice(item.shopPrice);
     setEditInShop(item.isAvailableInShop);
@@ -302,7 +365,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }
 
   async function onSaveEditModal() {
-    if (!editingItem) return;
+    if (saving || !editingItem) return;
     await onQuickPatchItem(editingItem, {
       displayName: editDisplayName,
       description: editDescription,
@@ -316,6 +379,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }
 
   async function onDeleteItem(id: string) {
+    if (saving) return;
     setSaving(true);
     try {
       const res = await fetch("/api/admin/economy", {
@@ -338,6 +402,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }
 
   async function onAdjustBalance() {
+    if (saving) return;
     if (!selectedPlayerEmail.trim()) {
       message.warning("Выберите игрока.");
       return;
@@ -376,6 +441,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }
 
   async function onGrantItem() {
+    if (saving) return;
     if (!selectedPlayerEmail.trim() || !grantItemId) {
       message.warning("Выберите игрока и предмет.");
       return;
@@ -396,8 +462,8 @@ export function EconomyTab({ token }: EconomyTabProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to grant item");
-      message.success(`Предмет "${data.item.displayName}" выдан игроку ${selectedPlayerEmail}!`);
-      await loadData();
+      message.success(`Предмет "${data.item?.displayName ?? grantItemId}" выдан игроку ${selectedPlayerEmail}!`);
+      await Promise.all([loadData(), loadPlayerInventory(selectedPlayerEmail)]);
     } catch (err) {
       message.error(err instanceof Error ? err.message : "Ошибка выдачи предмета");
     } finally {
@@ -405,7 +471,38 @@ export function EconomyTab({ token }: EconomyTabProps) {
     }
   }
 
+  async function onRevokeInventoryItem(item: PlayerInventoryItem) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/economy", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "revoke_item",
+          inventoryItemId: item.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Не удалось забрать предмет");
+      message.success(
+        data.unequippedPreset
+          ? `Предмет "${item.displayName}" забран; экипированный пресет сброшен на 'none'.`
+          : `Предмет "${item.displayName}" забран из инвентаря.`
+      );
+      await loadPlayerInventory(selectedPlayerEmail);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : "Ошибка изъятия предмета");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function onSaveSettings(values: EconomySettings) {
+    if (saving) return;
     setSaving(true);
     try {
       const res = await fetch("/api/admin/economy", {
@@ -431,6 +528,7 @@ export function EconomyTab({ token }: EconomyTabProps) {
   }
 
   async function onForceCancelListing(listingId: string) {
+    if (saving) return;
     setSaving(true);
     try {
       const res = await fetch("/api/admin/economy", {
@@ -716,6 +814,93 @@ export function EconomyTab({ token }: EconomyTabProps) {
 
   const selectedPlayer = players.find((p) => p.email.toLowerCase() === selectedPlayerEmail.toLowerCase());
 
+  const playerInventoryColumns: ColumnsType<PlayerInventoryItem> = [
+    {
+      title: "Предмет",
+      key: "item",
+      render: (_, row) => (
+        <Space direction="vertical" size={0}>
+          <Space size={6} wrap>
+            <strong>{row.displayName}</strong>
+            <Tag color={row.itemType === "skin" ? "cyan" : "purple"}>
+              {row.itemType === "skin" ? "Скин" : "Пресет ника"}
+            </Tag>
+            <Tag color={RARITY_COLORS[row.rarity]}>{row.rarity.toUpperCase()}</Tag>
+          </Space>
+          <Typography.Text type="secondary" style={{ fontSize: 11, fontFamily: "monospace" }}>
+            {row.itemId}
+          </Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "Статус",
+      dataIndex: "status",
+      key: "status",
+      width: 110,
+      render: (status: PlayerInventoryItem["status"]) => {
+        const color = status === "owned" ? "green" : status === "listed" ? "orange" : "blue";
+        return <Tag color={color}>{status}</Tag>;
+      },
+    },
+    {
+      title: "Источник / Дата",
+      key: "acquired",
+      width: 190,
+      render: (_, row) => (
+        <Space direction="vertical" size={0}>
+          <Tag>{row.acquiredVia}</Tag>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            {new Date(row.acquiredAt).toLocaleString()}
+          </Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "UUID",
+      dataIndex: "id",
+      key: "id",
+      width: 245,
+      render: (id: string) => (
+        <Typography.Text copyable style={{ fontSize: 11, fontFamily: "monospace" }}>
+          {id}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: "Действие",
+      key: "actions",
+      width: 130,
+      render: (_, row) =>
+        row.status === "owned" ? (
+          <Popconfirm
+            title={`Забрать "${row.displayName}"?`}
+            description="Экземпляр будет удалён из инвентаря. Если это последний такой пресет ника, он автоматически снимется с игрока."
+            okText="Забрать"
+            cancelText="Отмена"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => onRevokeInventoryItem(row)}
+          >
+            <Button size="small" danger icon={<DeleteOutlined />} loading={saving}>
+              Забрать
+            </Button>
+          </Popconfirm>
+        ) : (
+          <Button
+            size="small"
+            disabled
+            title={
+              row.status === "listed"
+                ? "Сначала снимите лот во вкладке «Маркетплейс и Трейды»"
+                : "Предмет сейчас заблокирован в трейде"
+            }
+          >
+            Забрать
+          </Button>
+        ),
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
       <Alert
@@ -927,6 +1112,44 @@ export function EconomyTab({ token }: EconomyTabProps) {
                     </Space>
                   </Card>
                 </div>
+
+                <Card
+                  size="small"
+                  title={
+                    selectedPlayer
+                      ? `Текущий инвентарь игрока: ${selectedPlayer.nickname} (${playerInventory.length})`
+                      : "Текущий инвентарь игрока"
+                  }
+                  extra={
+                    selectedPlayerEmail ? (
+                      <Button
+                        size="small"
+                        icon={<ReloadOutlined />}
+                        loading={playerInventoryLoading}
+                        onClick={() => loadPlayerInventory(selectedPlayerEmail)}
+                      >
+                        Обновить
+                      </Button>
+                    ) : null
+                  }
+                >
+                  {selectedPlayerEmail ? (
+                    <Table
+                      rowKey="id"
+                      size="small"
+                      loading={playerInventoryLoading}
+                      dataSource={playerInventory}
+                      columns={playerInventoryColumns}
+                      pagination={{ pageSize: 15 }}
+                      scroll={{ x: 780 }}
+                      locale={{ emptyText: "Инвентарь игрока пуст" }}
+                    />
+                  ) : (
+                    <Typography.Text type="secondary">
+                      Выберите игрока выше, чтобы просмотреть его скины и пресеты ника или забрать предмет.
+                    </Typography.Text>
+                  )}
+                </Card>
               </Space>
             ),
           },

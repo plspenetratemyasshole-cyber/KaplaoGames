@@ -1,4 +1,5 @@
 import {
+  autoUnequipPresetInFileIfUnowned,
   firstRpcRow,
   getEconomySettings,
   getMergedOwnedSkinIds,
@@ -27,7 +28,7 @@ export type MarketListingStatus = "active" | "sold" | "cancelled";
 
 export type MarketListingRecord = {
   id: string;
-  inventoryItemId: string;
+  inventoryItemId: string | null;
   itemId: string;
   displayName: string;
   description: string;
@@ -46,6 +47,10 @@ export type MarketListingRecord = {
   createdAt: string;
   soldAt?: string;
   cancelledAt?: string;
+};
+
+export type PublicMarketListingRecord = Omit<MarketListingRecord, "sellerEmail" | "buyerEmail"> & {
+  isMine: boolean;
 };
 
 export type MarketPriceStats = {
@@ -79,13 +84,17 @@ export type TradeHistoryRecord = {
   createdAt: string;
 };
 
-export type MarketDealHistoryRecord = MarketListingRecord & {
+export type MarketDealHistoryRecord = Omit<MarketListingRecord, "sellerEmail" | "buyerEmail"> & {
   role: "buyer" | "seller";
+};
+
+export type PublicTradeHistoryRecord = Omit<TradeHistoryRecord, "playerAEmail" | "playerBEmail"> & {
+  isPlayerA: boolean;
 };
 
 type SbMarketListingRow = {
   id: string;
-  inventory_item_id: string;
+  inventory_item_id: string | null;
   item_id: string;
   seller_email: string;
   seller_nickname: string;
@@ -128,7 +137,7 @@ export function isValidUuid(value: string): boolean {
 function mapListingWithCatalog(
   raw: {
     id: string;
-    inventoryItemId: string;
+    inventoryItemId: string | null;
     itemId: string;
     sellerEmail: string;
     sellerNickname: string;
@@ -156,10 +165,22 @@ function mapListingWithCatalog(
   };
 }
 
+function toPublicMarketListing(
+  listing: MarketListingRecord,
+  viewerEmail?: string
+): PublicMarketListingRecord {
+  const viewerKey = viewerEmail ? normalizeEmail(viewerEmail) : "";
+  const { sellerEmail, buyerEmail: _buyerEmail, ...publicFields } = listing;
+  return {
+    ...publicFields,
+    isMine: Boolean(viewerKey) && normalizeEmail(sellerEmail) === viewerKey,
+  };
+}
+
 function sbRowToRawListing(row: SbMarketListingRow): FileMarketListingRow {
   return {
     id: row.id,
-    inventoryItemId: row.inventory_item_id,
+    inventoryItemId: row.inventory_item_id ?? null,
     itemId: row.item_id,
     sellerEmail: normalizeEmail(row.seller_email),
     sellerNickname: row.seller_nickname || "",
@@ -243,8 +264,9 @@ export async function listMarketplaceListings(options?: {
   rarity?: string;
   sort?: string;
   mineEmail?: string;
+  viewerEmail?: string;
 }): Promise<{
-  listings: MarketListingRecord[];
+  listings: PublicMarketListingRecord[];
   priceStatsByItemId: Record<string, MarketPriceStats>;
   marketSettings: MarketSettingsSummary;
 }> {
@@ -297,11 +319,12 @@ export async function listMarketplaceListings(options?: {
   const rarityFilter = (options?.rarity || "all").trim().toLowerCase();
   const sort = (options?.sort || "price_asc").trim().toLowerCase();
   const mineEmail = options?.mineEmail ? normalizeEmail(options.mineEmail) : "";
+  const viewerEmail = options?.viewerEmail ? normalizeEmail(options.viewerEmail) : mineEmail;
 
   let listings = rawActive.map((r) => mapListingWithCatalog(r, catalogMap));
 
   if (mineEmail) {
-    listings = listings.filter((l) => l.sellerEmail === mineEmail);
+    listings = listings.filter((l) => normalizeEmail(l.sellerEmail) === mineEmail);
   }
   if (itemTypeFilter && itemTypeFilter !== "all") {
     listings = listings.filter((l) => l.itemType === itemTypeFilter);
@@ -327,36 +350,11 @@ export async function listMarketplaceListings(options?: {
     listings.sort((a, b) => a.price - b.price || b.createdAt.localeCompare(a.createdAt));
   }
 
-  return { listings, priceStatsByItemId, marketSettings };
-}
-
-async function autoUnequipPresetInFileIfUnowned(
-  email: string,
-  targetKey: string,
-  inventoryRows: Array<{ ownerEmail: string; itemId: string; status: string }>,
-  catalogMap: Map<string, CatalogItemRecord>
-): Promise<boolean> {
-  const key = normalizeEmail(email);
-  const normTarget = normalizeNicknamePresetName(targetKey);
-  if (!key || !normTarget || normTarget === "none") return false;
-
-  const role = await resolvePlayerRole(key);
-  if (role.isAdmin) return false;
-  if (normalizeNicknamePresetName(role.nicknamePreset) !== normTarget) return false;
-
-  const hasOwned = inventoryRows.some((inv) => {
-    if (normalizeEmail(inv.ownerEmail) !== key || inv.status !== "owned") return false;
-    const cat = catalogMap.get(inv.itemId);
-    return (
-      cat?.itemType === "nickname_preset" &&
-      normalizeNicknamePresetName(cat.targetKey) === normTarget
-    );
-  });
-
-  if (hasOwned) return false;
-
-  await upsertPlayerRole(key, role.rights, "none", key);
-  return true;
+  return {
+    listings: listings.map((l) => toPublicMarketListing(l, viewerEmail)),
+    priceStatsByItemId,
+    marketSettings,
+  };
 }
 
 export async function createMarketListing(params: {
@@ -771,9 +769,31 @@ function sbTradeRowToRaw(row: SbTradeHistoryRow) {
   };
 }
 
+function toPublicDealHistory(
+  listing: MarketListingRecord,
+  viewerKey: string
+): MarketDealHistoryRecord {
+  const { sellerEmail, buyerEmail: _buyerEmail, ...publicFields } = listing;
+  return {
+    ...publicFields,
+    role: normalizeEmail(sellerEmail) === viewerKey ? "seller" : "buyer",
+  };
+}
+
+function toPublicTradeHistory(
+  trade: TradeHistoryRecord,
+  viewerKey: string
+): PublicTradeHistoryRecord {
+  const { playerAEmail, playerBEmail: _playerBEmail, ...publicFields } = trade;
+  return {
+    ...publicFields,
+    isPlayerA: normalizeEmail(playerAEmail) === viewerKey,
+  };
+}
+
 export async function getPlayerMarketAndTradeHistory(email: string): Promise<{
   marketDeals: MarketDealHistoryRecord[];
-  trades: TradeHistoryRecord[];
+  trades: PublicTradeHistoryRecord[];
 }> {
   const key = normalizeEmail(email);
   if (!key) return { marketDeals: [], trades: [] };
@@ -818,10 +838,7 @@ export async function getPlayerMarketAndTradeHistory(email: string): Promise<{
       throwIfSbError(err, "getPlayerMarketAndTradeHistory.market");
       for (const r of rows ?? []) {
         const mapped = mapListingWithCatalog(sbRowToRawListing(r as SbMarketListingRow), catalogMap);
-        listingById.set(mapped.id, {
-          ...mapped,
-          role: mapped.sellerEmail === key ? "seller" : "buyer",
-        });
+        listingById.set(mapped.id, toPublicDealHistory(mapped, key));
       }
     };
     addDeals(sellerRes.data, sellerRes.error);
@@ -846,7 +863,8 @@ export async function getPlayerMarketAndTradeHistory(email: string): Promise<{
     const rawTrades = Array.from(tradeById.values()).sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
-    const trades = await resolveTradeItemDetails(rawTrades, catalogMap);
+    const resolvedTrades = await resolveTradeItemDetails(rawTrades, catalogMap);
+    const trades = resolvedTrades.map((t) => toPublicTradeHistory(t, key));
     return { marketDeals, trades };
   }
 
@@ -857,13 +875,7 @@ export async function getPlayerMarketAndTradeHistory(email: string): Promise<{
         l.status === "sold" &&
         (normalizeEmail(l.sellerEmail) === key || normalizeEmail(l.buyerEmail || "") === key)
     )
-    .map((l) => {
-      const mapped = mapListingWithCatalog(l, catalogMap);
-      return {
-        ...mapped,
-        role: (mapped.sellerEmail === key ? "seller" : "buyer") as "buyer" | "seller",
-      };
-    })
+    .map((l) => toPublicDealHistory(mapListingWithCatalog(l, catalogMap), key))
     .sort((a, b) => (b.soldAt || b.createdAt).localeCompare(a.soldAt || a.createdAt))
     .slice(0, 60);
 
@@ -874,7 +886,8 @@ export async function getPlayerMarketAndTradeHistory(email: string): Promise<{
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 60);
-  const trades = await resolveTradeItemDetails(rawTrades, catalogMap);
+  const resolvedTrades = await resolveTradeItemDetails(rawTrades, catalogMap);
+  const trades = resolvedTrades.map((t) => toPublicTradeHistory(t, key));
   return { marketDeals, trades };
 }
 
@@ -1016,10 +1029,13 @@ export async function executeServerTrade(params: {
   if (!Number.isFinite(Number(params.playerB.coins || 0)) || coinsB < 0) {
     return { ok: false, error: "Invalid coins amount for Player B." };
   }
+  if (coinsA > 10000000 || coinsB > 10000000) {
+    return { ok: false, error: "Coin offer cannot exceed 10,000,000 KC." };
+  }
   if (itemsA.length > 8 || itemsB.length > 8) {
     return { ok: false, error: "Maximum 8 items per side allowed." };
   }
-  if (itemsA.length + itemsB.length + coinsA + coinsB <= 0) {
+  if (itemsA.length === 0 && itemsB.length === 0 && coinsA === 0 && coinsB === 0) {
     return { ok: false, error: "At least one item or KapCoin must be offered." };
   }
 

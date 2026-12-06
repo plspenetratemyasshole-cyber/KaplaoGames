@@ -16,6 +16,7 @@ namespace KaplaoGames.Client
     {
         TextMeshProUGUI label;
         TextEffect textEffect;
+        bool textEffectInitialized;
         readonly List<ScriptableObject> ownedAssets = new List<ScriptableObject>();
         string appliedSignature;
 
@@ -25,25 +26,38 @@ namespace KaplaoGames.Client
             if (label == null)
                 return;
 
-            string signature = style == null ? "none" : JsonUtilityFingerprint(style);
+            string signature = ComputeStyleFingerprint(style);
             if (signature == appliedSignature)
             {
+                if (style == null || style.Effects == null || style.Effects.Count == 0)
+                {
+                    ApplyPlainBase(style);
+                    label.ForceMeshUpdate(ignoreActiveState: true);
+                    return;
+                }
+
+                label.color = Color.white;
+                label.enableVertexGradient = false;
+                NicknameStyle.ApplyOutline(label, style);
                 ForceRefreshEffect();
                 return;
             }
 
-            ClearEffects();
+            ClearEffects(destroyComponent: false);
             appliedSignature = signature;
 
             if (style == null || style.Effects == null || style.Effects.Count == 0)
             {
                 ApplyPlainBase(style);
+                label.ForceMeshUpdate(ignoreActiveState: true);
+                enabled = false;
                 return;
             }
 
             ApplyPlainBase(style);
 
-            textEffect = GetComponent<TextEffect>();
+            if (textEffect == null)
+                textEffect = GetComponent<TextEffect>();
             if (textEffect == null)
                 textEffect = gameObject.AddComponent<TextEffect>();
 
@@ -70,15 +84,19 @@ namespace KaplaoGames.Client
 
             if (textEffect.globalEffects.Count == 0)
             {
-                ClearEffects();
+                ClearEffects(destroyComponent: false);
                 ApplyPlainBase(style);
+                label.ForceMeshUpdate(ignoreActiveState: true);
+                enabled = false;
                 return;
             }
 
             label.color = Color.white;
             label.enableVertexGradient = false;
             NicknameStyle.ApplyOutline(label, style);
+            textEffect.enabled = true;
             textEffect.Refresh();
+            textEffectInitialized = true;
             textEffect.StartOnStartEffects();
             enabled = true;
         }
@@ -89,16 +107,17 @@ namespace KaplaoGames.Client
             if (label == null) return;
             label.ForceMeshUpdate(true, true);
             if (textEffect == null) textEffect = GetComponent<TextEffect>();
-            if (textEffect != null)
+            if (textEffect != null && textEffect.enabled)
             {
                 textEffect.Refresh();
+                textEffectInitialized = true;
                 textEffect.StartOnStartEffects();
             }
         }
 
         public void Clear()
         {
-            ClearEffects();
+            ClearEffects(destroyComponent: false);
             appliedSignature = null;
             if (label == null)
                 label = GetComponent<TextMeshProUGUI>();
@@ -109,6 +128,7 @@ namespace KaplaoGames.Client
                 label.enableVertexGradient = false;
                 label.color = fonts != null ? fonts.FallbackColor : Color.white;
                 NicknameStyle.ClearOutline(label);
+                label.ForceMeshUpdate(ignoreActiveState: true);
             }
 
             enabled = false;
@@ -116,27 +136,45 @@ namespace KaplaoGames.Client
 
         void OnDestroy()
         {
-            ClearEffects();
+            ClearEffects(destroyComponent: true);
         }
 
-        void ClearEffects()
+        void ClearEffects(bool destroyComponent)
         {
             if (textEffect != null)
             {
-                textEffect.StopAllEffects();
+                if (textEffectInitialized)
+                    textEffect.StopAllEffects();
+                textEffect.enabled = false;
                 textEffect.globalEffects = new List<GlobalTextEffectEntry>();
                 textEffect.tagEffects = new List<TextEffectEntry>();
-                Destroy(textEffect);
-                textEffect = null;
+                textEffectInitialized = false;
+
+                if (destroyComponent)
+                {
+                    DestroyObjectSafe(textEffect);
+                    textEffect = null;
+                }
             }
 
             for (int i = 0; i < ownedAssets.Count; i++)
             {
                 if (ownedAssets[i] != null)
-                    Destroy(ownedAssets[i]);
+                    DestroyObjectSafe(ownedAssets[i]);
             }
 
             ownedAssets.Clear();
+        }
+
+        static void DestroyObjectSafe(UnityEngine.Object obj)
+        {
+            if (obj == null)
+                return;
+
+            if (Application.isPlaying)
+                Destroy(obj);
+            else
+                DestroyImmediate(obj);
         }
 
         void ApplyPlainBase(KaplaoNicknameStyleDto style)
@@ -397,6 +435,11 @@ namespace KaplaoGames.Client
                 value = "#" + value;
 
             return ColorUtility.TryParseHtmlString(value, out color);
+        }
+
+        internal static string ComputeStyleFingerprint(KaplaoNicknameStyleDto style)
+        {
+            return style == null ? "none" : JsonUtilityFingerprint(style);
         }
 
         static string JsonUtilityFingerprint(KaplaoNicknameStyleDto style)

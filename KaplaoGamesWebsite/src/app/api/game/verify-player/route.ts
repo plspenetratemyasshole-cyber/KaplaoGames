@@ -5,8 +5,8 @@ import {
   verifyGameServerSecret,
 } from "@/lib/auth";
 import {
-  getMergedOwnedSkinIds,
   getOwnedPresetNamesFromInventory,
+  getOwnedSkinIdsFromInventory,
   getWallet,
 } from "@/lib/economy";
 
@@ -55,10 +55,15 @@ export async function POST(request: Request) {
 
     const [role, ownedSkinIds, wallet, ownedNicknamePresets] = await Promise.all([
       resolvePlayerRole(session.email),
-      getMergedOwnedSkinIds(session.email),
+      getOwnedSkinIdsFromInventory(session.email),
       getWallet(session.email),
       getOwnedPresetNamesFromInventory(session.email),
     ]);
+
+    const effectiveNicknamePreset =
+      role.nicknamePreset !== "none" && ownedNicknamePresets.includes(role.nicknamePreset)
+        ? role.nicknamePreset
+        : "none";
 
     return NextResponse.json({
       valid: true,
@@ -68,7 +73,7 @@ export async function POST(request: Request) {
       permission: role.permission,
       rights: role.rights,
       canDeleteLevels: role.canDeleteLevels,
-      nicknamePreset: role.nicknamePreset,
+      nicknamePreset: effectiveNicknamePreset,
       ownedSkinIds,
       kapCoins: wallet.balance,
       ownedNicknamePresets,

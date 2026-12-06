@@ -26,6 +26,7 @@ export async function GET(request: Request) {
         rarity,
         sort,
         mineEmail: mine && session ? session.email : undefined,
+        viewerEmail: session?.email,
       }),
       listNicknamePresets(),
     ]);

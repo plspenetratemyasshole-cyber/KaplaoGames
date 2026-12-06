@@ -30,7 +30,6 @@ import {
   type LogAutoDeletePolicy,
   type PlayerLogAction,
 } from "@/lib/player-log-types";
-import { ADMIN_SKIN_IDS, ADMIN_SKIN_LABELS, type AdminSkinId } from "@/lib/runner-skins";
 import {
   EMPTY_NICKNAME_STYLE,
   type NicknamePresetStyle,
@@ -51,8 +50,6 @@ type PlayerRow = {
   createdAt: string;
   permission: "admin" | "level_mod" | "none";
   rights: PlayerRight[];
-  nicknamePreset: string;
-  grantedSkinIds: AdminSkinId[];
 };
 
 type PresetRecord = {
@@ -751,11 +748,6 @@ function normalizeLogRow(raw: Record<string, unknown>): LogRow {
   };
 }
 
-const ADMIN_SKIN_OPTIONS = ADMIN_SKIN_IDS.map((id) => ({
-  value: id,
-  label: ADMIN_SKIN_LABELS[id],
-}));
-
 const RIGHT_OPTIONS = PLAYER_RIGHT_OPTIONS.map((item) => ({
   value: item.value,
   label: item.label,
@@ -805,8 +797,6 @@ function AdminPanel() {
       string,
       {
         rights: PlayerRight[];
-        nicknamePreset: string;
-        grantedSkinIds: AdminSkinId[];
       }
     >
   >({});
@@ -848,20 +838,15 @@ function AdminPanel() {
     }
     const rows: PlayerRow[] = data.players || [];
     setPlayers(rows);
-    setPresetNames(data.presetNames || ["none"]);
     const nextDrafts: Record<
       string,
       {
         rights: PlayerRight[];
-        nicknamePreset: string;
-        grantedSkinIds: AdminSkinId[];
       }
     > = {};
     for (const row of rows) {
       nextDrafts[row.email] = {
         rights: row.rights ?? [],
-        nicknamePreset: row.nicknamePreset,
-        grantedSkinIds: row.grantedSkinIds ?? [],
       };
     }
     setDrafts(nextDrafts);
@@ -1151,8 +1136,6 @@ function AdminPanel() {
         body: JSON.stringify({
           email,
           rights: draft.rights,
-          nicknamePreset: draft.nicknamePreset,
-          grantedSkinIds: draft.grantedSkinIds,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -1634,11 +1617,6 @@ function AdminPanel() {
     }
   }
 
-  const presetOptions = useMemo(
-    () => presetNames.map((name) => ({ value: name, label: name })),
-    [presetNames]
-  );
-
   const playerColumns: ColumnsType<PlayerRow> = [
     {
       title: "Email",
@@ -1664,12 +1642,12 @@ function AdminPanel() {
     {
       title: "Rights",
       key: "rights",
-      width: 260,
+      width: 280,
       render: (_, row) => (
         <Select
           mode="multiple"
           size="small"
-          style={{ width: 240 }}
+          style={{ width: 260 }}
           placeholder="None"
           value={drafts[row.email]?.rights ?? row.rights ?? []}
           options={RIGHT_OPTIONS}
@@ -1687,56 +1665,6 @@ function AdminPanel() {
               ...prev,
               [row.email]: {
                 rights: value as PlayerRight[],
-                nicknamePreset: prev[row.email]?.nicknamePreset ?? row.nicknamePreset,
-                grantedSkinIds: prev[row.email]?.grantedSkinIds ?? row.grantedSkinIds ?? [],
-              },
-            }))
-          }
-        />
-      ),
-    },
-    {
-      title: "Nick preset",
-      key: "nicknamePreset",
-      width: 140,
-      render: (_, row) => (
-        <Select
-          size="small"
-          style={{ width: 120 }}
-          value={drafts[row.email]?.nicknamePreset ?? row.nicknamePreset}
-          options={presetOptions}
-          onChange={(value) =>
-            setDrafts((prev) => ({
-              ...prev,
-              [row.email]: {
-                rights: prev[row.email]?.rights ?? row.rights ?? [],
-                nicknamePreset: value,
-                grantedSkinIds: prev[row.email]?.grantedSkinIds ?? row.grantedSkinIds ?? [],
-              },
-            }))
-          }
-        />
-      ),
-    },
-    {
-      title: "Monster skins",
-      key: "grantedSkinIds",
-      width: 220,
-      render: (_, row) => (
-        <Select
-          mode="multiple"
-          size="small"
-          style={{ width: 200 }}
-          placeholder="None"
-          value={drafts[row.email]?.grantedSkinIds ?? row.grantedSkinIds ?? []}
-          options={ADMIN_SKIN_OPTIONS}
-          onChange={(value) =>
-            setDrafts((prev) => ({
-              ...prev,
-              [row.email]: {
-                rights: prev[row.email]?.rights ?? row.rights ?? [],
-                nicknamePreset: prev[row.email]?.nicknamePreset ?? row.nicknamePreset,
-                grantedSkinIds: value as AdminSkinId[],
               },
             }))
           }
@@ -1747,14 +1675,7 @@ function AdminPanel() {
       title: "Current",
       key: "current",
       width: 180,
-      render: (_, row) => (
-        <Space direction="vertical" size={0}>
-          {rightsTags(row.rights ?? [])}
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {row.nicknamePreset}
-          </Typography.Text>
-        </Space>
-      ),
+      render: (_, row) => rightsTags(row.rights ?? []),
     },
     {
       title: "",
@@ -1764,10 +1685,7 @@ function AdminPanel() {
         const draft = drafts[row.email];
         const dirty =
           draft &&
-          (JSON.stringify(draft.rights ?? []) !== JSON.stringify(row.rights ?? []) ||
-            draft.nicknamePreset !== row.nicknamePreset ||
-            JSON.stringify(draft.grantedSkinIds ?? []) !==
-              JSON.stringify(row.grantedSkinIds ?? []));
+          JSON.stringify(draft.rights ?? []) !== JSON.stringify(row.rights ?? []);
         const isProtected =
           row.email.toLowerCase() === superAdminEmail.toLowerCase();
         return (
@@ -2738,8 +2656,8 @@ function AdminPanel() {
             Kaplao admin
           </Typography.Title>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Super admin root: {superAdminEmail} (always has Web Console). Assign independent rights
-            and nickname presets. Rights work like skins — pick any combination per player.
+            Super admin root: {superAdminEmail} (always has Web Console). Assign independent player
+            rights here. Skins and nickname presets ownership are managed in the Economy tab.
           </Typography.Paragraph>
         </div>
 
@@ -2792,6 +2710,10 @@ function AdminPanel() {
                         then edit font name (string matching Unity registry), base hex color, and as
                         many Easy Text Effects as you want (gradient, move, rotate, scale, composite,
                         per-vertex).
+                        <br />
+                        <Typography.Text type="secondary">
+                          Preset ownership is managed via the Economy tab (Catalog &amp; Player Inventory).
+                        </Typography.Text>
                       </>
                     }
                   />

@@ -1,3 +1,4 @@
+using KaplaoGames.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -103,7 +104,7 @@ namespace KaplaoGames.UI
                 else
                 {
                     string defaultLabel = childName == "TradeButton"
-                        ? "Трейд"
+                        ? GameLocalization.Get("Trade")
                         : childName.Replace("Button", string.Empty);
                     child = CreateRowButton(row, childName, defaultLabel, preferredWidth, refFont).transform;
                 }

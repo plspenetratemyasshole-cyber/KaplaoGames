@@ -46,21 +46,20 @@ import type { NicknamePresetStyle } from "@/lib/nickname-preset-style";
 
 type MarketListingDto = {
   id: string;
-  inventoryItemId: string;
+  inventoryItemId: string | null;
   itemId: string;
   displayName: string;
   description: string;
   itemType: "skin" | "nickname_preset";
   targetKey: string;
   rarity: EconomyUiRarity;
-  sellerEmail: string;
   sellerNickname: string;
+  isMine: boolean;
   price: number;
   feePercent: number;
   feeAmount: number;
   sellerPayout: number;
   status: "active" | "sold" | "cancelled";
-  buyerEmail?: string;
   buyerNickname?: string;
   createdAt: string;
   soldAt?: string;
@@ -81,10 +80,9 @@ type TradeItemSummaryDto = {
 
 type TradeHistoryDto = {
   id: string;
-  playerAEmail: string;
   playerANickname: string;
-  playerBEmail: string;
   playerBNickname: string;
+  isPlayerA: boolean;
   playerACoins: number;
   playerBCoins: number;
   playerAItems: TradeItemSummaryDto[];
@@ -193,6 +191,7 @@ export default function MarketPage() {
   );
 
   useEffect(() => {
+    let cancelled = false;
     const saved =
       localStorage.getItem("kaplao.account.token") ||
       localStorage.getItem("kaplao.admin.token") ||
@@ -200,9 +199,16 @@ export default function MarketPage() {
     setToken(saved);
     loadMarketData(saved)
       .catch((err) => {
-        setError(err instanceof Error ? err.message : "Ошибка загрузки маркетплейса.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Ошибка загрузки маркетплейса.");
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [loadMarketData]);
 
   const filteredListings = useMemo(() => {
@@ -212,10 +218,10 @@ export default function MarketPage() {
       if (rarityFilter !== "all" && l.rarity !== rarityFilter) return false;
       if (
         q &&
-        !l.displayName.toLowerCase().includes(q) &&
-        !l.targetKey.toLowerCase().includes(q) &&
-        !l.description.toLowerCase().includes(q) &&
-        !l.sellerNickname.toLowerCase().includes(q)
+        !(l.displayName ?? "").toLowerCase().includes(q) &&
+        !(l.targetKey ?? "").toLowerCase().includes(q) &&
+        !(l.description ?? "").toLowerCase().includes(q) &&
+        !(l.sellerNickname ?? "").toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -233,10 +239,9 @@ export default function MarketPage() {
     return sorted;
   }, [listings, searchQuery, typeFilter, rarityFilter, sortBy]);
 
-  const myEmail = (me?.email || "").trim().toLowerCase();
   const myListings = useMemo(
-    () => (myEmail ? listings.filter((l) => l.sellerEmail.toLowerCase() === myEmail) : []),
-    [listings, myEmail]
+    () => listings.filter((l) => Boolean(l.isMine)),
+    [listings]
   );
 
   const sellableCount = useMemo(
@@ -245,7 +250,7 @@ export default function MarketPage() {
   );
 
   async function handleConfirmBuy() {
-    if (!token || !buyCandidate) return;
+    if (!token || !buyCandidate || busyId) return;
     setBusyId(`buy:${buyCandidate.id}`);
     try {
       const res = await fetch("/api/market/buy", {
@@ -273,7 +278,7 @@ export default function MarketPage() {
   }
 
   async function handleCancelListing(listing: MarketListingDto) {
-    if (!token) return;
+    if (!token || busyId) return;
     setBusyId(`cancel:${listing.id}`);
     try {
       const res = await fetch("/api/market/cancel", {
@@ -339,8 +344,8 @@ export default function MarketPage() {
       key: "partner",
       render: (_, row) =>
         row.role === "buyer"
-          ? row.sellerNickname || row.sellerEmail
-          : row.buyerNickname || row.buyerEmail || "—",
+          ? row.sellerNickname || "Игрок"
+          : row.buyerNickname || "—",
     },
     {
       title: "Сумма",
@@ -374,7 +379,7 @@ export default function MarketPage() {
       key: "partner",
       width: 160,
       render: (_, row) => {
-        const isA = row.playerAEmail.toLowerCase() === myEmail;
+        const isA = row.isPlayerA;
         return <strong>{isA ? row.playerBNickname : row.playerANickname}</strong>;
       },
     },
@@ -382,7 +387,7 @@ export default function MarketPage() {
       title: "Вы отдали",
       key: "gave",
       render: (_, row) => {
-        const isA = row.playerAEmail.toLowerCase() === myEmail;
+        const isA = row.isPlayerA;
         const coins = isA ? row.playerACoins : row.playerBCoins;
         const items = isA ? row.playerAItems : row.playerBItems;
         return (
@@ -402,7 +407,7 @@ export default function MarketPage() {
       title: "Вы получили",
       key: "received",
       render: (_, row) => {
-        const isA = row.playerAEmail.toLowerCase() === myEmail;
+        const isA = row.isPlayerA;
         const coins = isA ? row.playerBCoins : row.playerACoins;
         const items = isA ? row.playerBItems : row.playerAItems;
         return (
@@ -614,8 +619,7 @@ export default function MarketPage() {
                           {filteredListings.map((listing) => {
                             const rMeta = RARITY_META[listing.rarity] ?? RARITY_META.common;
                             const stats = priceStatsByItemId[listing.itemId];
-                            const isMine =
-                              Boolean(myEmail) && listing.sellerEmail.toLowerCase() === myEmail;
+                            const isMine = Boolean(listing.isMine);
                             const canAfford = me ? me.balance >= listing.price : false;
                             const isBusy =
                               busyId === `buy:${listing.id}` ||
@@ -938,7 +942,7 @@ export default function MarketPage() {
               }}
             >
               <div>
-                Продавец: <b>{buyCandidate.sellerNickname || buyCandidate.sellerEmail}</b>
+                Продавец: <b>{buyCandidate.sellerNickname || "Игрок"}</b>
               </div>
               <div>
                 Цена лота: <b style={{ color: "#F59E0B" }}>{formatKc(buyCandidate.price)}</b>

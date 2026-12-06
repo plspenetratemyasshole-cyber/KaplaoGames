@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using KaplaoGames.Client;
 using KaplaoGames.DedicatedServer;
 using KaplaoGames.Server;
@@ -475,10 +477,58 @@ namespace KaplaoGames.Network
             KaplaoGames.UI.KaplaoTradeUi.ShowInvite(tradeId, requesterNickname, expiresInSeconds);
         }
 
+        readonly Dictionary<string, StringBuilder> pendingTradeOpenBuilders =
+            new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
+        readonly Dictionary<string, int> pendingTradeOpenExpectedLengths =
+            new Dictionary<string, int>(StringComparer.Ordinal);
+
         [TargetRpc]
         public void TargetTradeSessionOpened(NetworkConnectionToClient target, string snapshotJson)
         {
             KaplaoGames.UI.KaplaoTradeUi.OpenSession(snapshotJson);
+        }
+
+        [TargetRpc]
+        public void TargetTradeSessionOpenBegin(NetworkConnectionToClient target, string tradeId, int totalLength)
+        {
+            if (string.IsNullOrWhiteSpace(tradeId) || totalLength < 0)
+                return;
+
+            pendingTradeOpenBuilders[tradeId] = new StringBuilder(Math.Max(16, totalLength));
+            pendingTradeOpenExpectedLengths[tradeId] = totalLength;
+        }
+
+        [TargetRpc]
+        public void TargetTradeSessionOpenChunk(NetworkConnectionToClient target, string tradeId, string chunk)
+        {
+            if (string.IsNullOrWhiteSpace(tradeId) || chunk == null)
+                return;
+
+            if (pendingTradeOpenBuilders.TryGetValue(tradeId, out StringBuilder builder))
+                builder.Append(chunk);
+        }
+
+        [TargetRpc]
+        public void TargetTradeSessionOpenFinish(NetworkConnectionToClient target, string tradeId)
+        {
+            if (string.IsNullOrWhiteSpace(tradeId))
+                return;
+
+            if (!pendingTradeOpenBuilders.TryGetValue(tradeId, out StringBuilder builder))
+                return;
+
+            pendingTradeOpenBuilders.Remove(tradeId);
+            pendingTradeOpenExpectedLengths.TryGetValue(tradeId, out int expected);
+            pendingTradeOpenExpectedLengths.Remove(tradeId);
+
+            string fullJson = builder.ToString();
+            if (expected > 0 && fullJson.Length != expected)
+            {
+                Debug.LogWarning($"[NetworkPlayer] Trade session open payload size mismatch ({fullJson.Length}/{expected}) for trade {tradeId}.");
+                return;
+            }
+
+            KaplaoGames.UI.KaplaoTradeUi.OpenSession(fullJson);
         }
 
         [TargetRpc]
@@ -507,6 +557,8 @@ namespace KaplaoGames.Network
         [TargetRpc]
         public void TargetTradeClosed(NetworkConnectionToClient target, string reason)
         {
+            pendingTradeOpenBuilders.Clear();
+            pendingTradeOpenExpectedLengths.Clear();
             KaplaoGames.UI.KaplaoTradeUi.HandleClosed(reason);
         }
 

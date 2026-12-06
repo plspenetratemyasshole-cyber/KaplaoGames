@@ -9,7 +9,6 @@ import {
   isBuiltinNicknamePreset,
   normalizeNicknamePresetName,
 } from "./player-roles";
-import { getPlayerSkinIds } from "./player-skins-store";
 import {
   ADMIN_SKIN_IDS,
   ADMIN_SKIN_LABELS,
@@ -232,7 +231,7 @@ export type EconomyInventoryRawRow = {
 
 export type FileMarketListingRow = {
   id: string;
-  inventoryItemId: string;
+  inventoryItemId: string | null;
   itemId: string;
   sellerEmail: string;
   sellerNickname: string;
@@ -872,11 +871,7 @@ export async function getOwnedSkinIdsFromInventory(email: string): Promise<Admin
 }
 
 export async function getMergedOwnedSkinIds(email: string): Promise<AdminSkinId[]> {
-  const [legacyIds, inventoryIds] = await Promise.all([
-    getPlayerSkinIds(email),
-    getOwnedSkinIdsFromInventory(email),
-  ]);
-  return normalizeAdminSkinIds([...legacyIds, ...inventoryIds]);
+  return getOwnedSkinIdsFromInventory(email);
 }
 
 export async function getOwnedPresetNamesFromInventory(email: string): Promise<string[]> {
@@ -1007,24 +1002,22 @@ function computeDailyStatus(
 
 export async function getPlayerEconomyOverview(email: string): Promise<PlayerEconomyOverview> {
   const key = normalizeEmail(email);
-  const [wallet, inventory, role, legacySkinIds, allShopCatalog, claims, settings, recentTransactions] =
+  const [wallet, inventory, role, allShopCatalog, claims, settings, recentTransactions] =
     await Promise.all([
       getWallet(key),
       getPlayerInventory(key),
       resolvePlayerRole(key),
-      getPlayerSkinIds(key),
       listCatalogItems({ shopOnly: true }),
       getRewardClaims(key),
       getEconomySettings(),
       getRecentEconomyTransactions({ email: key, limit: 30 }),
     ]);
 
-  const ownedSkinIds = normalizeAdminSkinIds([
-    ...legacySkinIds,
-    ...inventory
+  const ownedSkinIds = normalizeAdminSkinIds(
+    inventory
       .filter((item) => item.status === "owned" && item.itemType === "skin")
-      .map((item) => item.targetKey),
-  ]);
+      .map((item) => item.targetKey)
+  );
 
   const ownedPresetSet = new Set<string>();
   const ownedCountByItemId = new Map<string, number>();
@@ -1038,6 +1031,12 @@ export async function getPlayerEconomyOverview(email: string): Promise<PlayerEco
     }
   }
 
+  const normalizedEquippedPreset = normalizeNicknamePresetName(role.nicknamePreset);
+  const equippedNicknamePreset =
+    normalizedEquippedPreset !== "none" && ownedPresetSet.has(normalizedEquippedPreset)
+      ? normalizedEquippedPreset
+      : "none";
+
   const claimByKey = new Map(claims.map((c) => [c.claimKey, c]));
   const daily = computeDailyStatus(claimByKey.get("daily"), settings);
 
@@ -1045,7 +1044,7 @@ export async function getPlayerEconomyOverview(email: string): Promise<PlayerEco
     balance: wallet.balance,
     totalEarned: wallet.totalEarned,
     totalSpent: wallet.totalSpent,
-    equippedNicknamePreset: role.nicknamePreset,
+    equippedNicknamePreset,
     ownedSkinIds,
     ownedNicknamePresets: Array.from(ownedPresetSet).sort((a, b) => a.localeCompare(b)),
     inventory,
@@ -1431,7 +1430,7 @@ export async function equipNicknamePreset(
     }
 
     const ownsInInventory = ownedPresets.includes(targetPreset);
-    if (!ownsInInventory && !role.isAdmin) {
+    if (!ownsInInventory) {
       return {
         ok: false,
         nicknamePreset: role.nicknamePreset,
@@ -1795,24 +1794,188 @@ export async function grantInventoryItem(
   };
 }
 
+export async function autoUnequipPresetInFileIfUnowned(
+  email: string,
+  targetKey: string,
+  inventoryRows: Array<{ ownerEmail: string; itemId: string; status: string }>,
+  catalogMap: Map<string, CatalogItemRecord>
+): Promise<boolean> {
+  const key = normalizeEmail(email);
+  const normTarget = normalizeNicknamePresetName(targetKey);
+  if (!key || !normTarget || normTarget === "none") return false;
+
+  const role = await resolvePlayerRole(key);
+  if (normalizeNicknamePresetName(role.nicknamePreset) !== normTarget) return false;
+
+  const hasOwned = inventoryRows.some((inv) => {
+    if (normalizeEmail(inv.ownerEmail) !== key || inv.status !== "owned") return false;
+    const cat = catalogMap.get(inv.itemId);
+    return (
+      cat?.itemType === "nickname_preset" &&
+      normalizeNicknamePresetName(cat.targetKey) === normTarget
+    );
+  });
+
+  if (hasOwned) return false;
+
+  await upsertPlayerRole(key, role.rights, "none", key);
+  return true;
+}
+
+export async function getAdminPlayerInventory(email: string): Promise<InventoryItemRecord[]> {
+  return getPlayerInventory(email);
+}
+
+const INVENTORY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function revokeInventoryItem(inventoryItemId: string): Promise<{
+  ok: boolean;
+  revokedItemId?: string;
+  ownerEmail?: string;
+  itemId?: string;
+  unequippedPreset?: boolean;
+  error?: string;
+}> {
+  const cleanId = (inventoryItemId || "").trim();
+  if (!cleanId) {
+    return { ok: false, error: "inventoryItemId is required." };
+  }
+
+  const sb = getSupabase();
+  if (sb) {
+    if (!INVENTORY_UUID_RE.test(cleanId)) {
+      return { ok: false, error: "Invalid inventoryItemId UUID." };
+    }
+
+    const invRes = await sb
+      .from("kaplao_inventory_items")
+      .select("*")
+      .eq("id", cleanId)
+      .maybeSingle();
+    throwIfSbError(invRes.error, "revokeInventoryItem.lookup");
+    if (!invRes.data) {
+      return { ok: false, error: "Inventory item not found." };
+    }
+
+    const inv = invRes.data as SbInventoryRow;
+    if (inv.status === "listed") {
+      return {
+        ok: false,
+        error: "Item is currently listed on the marketplace. Cancel the listing first before revoking.",
+      };
+    }
+    if (inv.status !== "owned") {
+      return {
+        ok: false,
+        error: `Item cannot be revoked (status: ${inv.status}).`,
+      };
+    }
+
+    const catRes = await sb
+      .from("kaplao_item_catalog")
+      .select("item_type,target_key")
+      .eq("id", inv.item_id)
+      .maybeSingle();
+    throwIfSbError(catRes.error, "revokeInventoryItem.catalog");
+
+    const delRes = await sb
+      .from("kaplao_inventory_items")
+      .delete()
+      .eq("id", cleanId)
+      .eq("status", "owned")
+      .select("id");
+    throwIfSbError(delRes.error, "revokeInventoryItem.delete");
+    if (!delRes.data || delRes.data.length === 0) {
+      return {
+        ok: false,
+        error: "Inventory item could not be revoked (status may have changed).",
+      };
+    }
+
+    const ownerEmail = normalizeEmail(inv.owner_email);
+    let unequippedPreset = false;
+    const catData = catRes.data as { item_type?: string; target_key?: string } | null;
+    if (catData?.item_type === "nickname_preset" && catData.target_key) {
+      const rpcRes = await sb.rpc("kaplao_auto_unequip_preset_if_unowned", {
+        p_email: ownerEmail,
+        p_target_key: normalizeNicknamePresetName(catData.target_key),
+      });
+      throwIfSbError(rpcRes.error, "revokeInventoryItem.autoUnequip");
+      unequippedPreset = Boolean(rpcRes.data);
+    }
+
+    return {
+      ok: true,
+      revokedItemId: cleanId,
+      ownerEmail,
+      itemId: inv.item_id,
+      unequippedPreset,
+    };
+  }
+
+  const file = await readFileEconomy();
+  const idx = file.inventory.findIndex((i) => i.id === cleanId);
+  if (idx < 0) {
+    return { ok: false, error: "Inventory item not found." };
+  }
+
+  const inv = file.inventory[idx];
+  if (inv.status === "listed") {
+    return {
+      ok: false,
+      error: "Item is currently listed on the marketplace. Cancel the listing first before revoking.",
+    };
+  }
+  if (inv.status !== "owned") {
+    return {
+      ok: false,
+      error: `Item cannot be revoked (status: ${inv.status}).`,
+    };
+  }
+
+  file.inventory.splice(idx, 1);
+  for (const listing of file.marketListings) {
+    if (listing.inventoryItemId === cleanId) {
+      listing.inventoryItemId = null;
+    }
+  }
+  await writeFileEconomy(file);
+
+  const catalogMap = new Map(file.catalog.map((c) => [c.id, c]));
+  const cat = catalogMap.get(inv.itemId);
+  const ownerEmail = normalizeEmail(inv.ownerEmail);
+  let unequippedPreset = false;
+  if (cat?.itemType === "nickname_preset") {
+    unequippedPreset = await autoUnequipPresetInFileIfUnowned(
+      ownerEmail,
+      cat.targetKey,
+      file.inventory,
+      catalogMap
+    );
+  }
+
+  return {
+    ok: true,
+    revokedItemId: cleanId,
+    ownerEmail,
+    itemId: inv.itemId,
+    unequippedPreset,
+  };
+}
+
 export async function deletePlayerEconomyData(email: string): Promise<void> {
   const key = normalizeEmail(email);
   if (!key) return;
+  const nowIso = new Date().toISOString();
   const sb = getSupabase();
   if (sb) {
-    const invRows = await sb
-      .from("kaplao_inventory_items")
-      .select("id")
-      .eq("owner_email", key);
-    if (!isMissingRelationError(invRows.error)) {
-      throwIfSbError(invRows.error, "deletePlayerEconomyData.selectInv");
-      const invIds = (invRows.data ?? []).map((r) => String((r as { id: string }).id)).filter(Boolean);
-      if (invIds.length > 0) {
-        const mktRes = await sb.from("kaplao_market_listings").delete().in("inventory_item_id", invIds);
-        if (!isMissingRelationError(mktRes.error)) {
-          throwIfSbError(mktRes.error, "deletePlayerEconomyData.kaplao_market_listings");
-        }
-      }
+    const cancelRes = await sb
+      .from("kaplao_market_listings")
+      .update({ status: "cancelled", cancelled_at: nowIso })
+      .eq("seller_email", key)
+      .eq("status", "active");
+    if (!isMissingRelationError(cancelRes.error)) {
+      throwIfSbError(cancelRes.error, "deletePlayerEconomyData.cancelMarketListings");
     }
 
     for (const [table, col] of [
@@ -1830,11 +1993,21 @@ export async function deletePlayerEconomyData(email: string): Promise<void> {
   }
 
   const file = await readFileEconomy();
-  const deletedInvIds = new Set(file.inventory.filter((i) => i.ownerEmail === key).map((i) => i.id));
-  file.wallets = file.wallets.filter((w) => w.email !== key);
-  file.inventory = file.inventory.filter((i) => i.ownerEmail !== key);
-  file.marketListings = file.marketListings.filter((l) => !deletedInvIds.has(l.inventoryItemId));
-  file.transactions = file.transactions.filter((t) => t.email !== key);
-  file.claims = file.claims.filter((c) => c.email !== key);
+  const deletedInvIds = new Set(
+    file.inventory.filter((i) => normalizeEmail(i.ownerEmail) === key).map((i) => i.id)
+  );
+  for (const listing of file.marketListings) {
+    if (normalizeEmail(listing.sellerEmail) === key && listing.status === "active") {
+      listing.status = "cancelled";
+      listing.cancelledAt = nowIso;
+    }
+    if (listing.inventoryItemId && deletedInvIds.has(listing.inventoryItemId)) {
+      listing.inventoryItemId = null;
+    }
+  }
+  file.wallets = file.wallets.filter((w) => normalizeEmail(w.email) !== key);
+  file.inventory = file.inventory.filter((i) => normalizeEmail(i.ownerEmail) !== key);
+  file.transactions = file.transactions.filter((t) => normalizeEmail(t.email) !== key);
+  file.claims = file.claims.filter((c) => normalizeEmail(c.email) !== key);
   await writeFileEconomy(file);
 }

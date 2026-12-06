@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KaplaoGames.Client;
 using KaplaoGames.Shared;
 using KaplaoGames.UI.Animation;
 using KaplaoGames.UI.Theme;
@@ -47,7 +48,10 @@ namespace KaplaoGames.UI
         ShopTab activeTab = ShopTab.Shop;
         bool isLoading;
         bool isBusyAction;
+        int requestEpoch;
         MainMenuUI mainMenu;
+        string activeStatusKey;
+        object[] activeStatusArgs;
 
         // Marketplace state
         KaplaoMarketListingsResponse cachedMarketResponse;
@@ -61,11 +65,15 @@ namespace KaplaoGames.UI
 
         // Inline Sell Overlay inside ShopPanel
         GameObject sellOverlayRoot;
+        TextMeshProUGUI sellOverlayTitleLabel;
         TextMeshProUGUI sellOverlayItemLabel;
         TextMeshProUGUI sellOverlayStatsLabel;
         TMP_InputField sellOverlayPriceInput;
+        TextMeshProUGUI sellOverlayPlaceholderLabel;
         TextMeshProUGUI sellOverlayFeeLabel;
+        TextMeshProUGUI sellOverlayCancelLabel;
         Button sellOverlayConfirmButton;
+        TextMeshProUGUI sellOverlayConfirmLabel;
         KaplaoInventoryItem sellOverlayTargetItem;
 
         // Live-updated UI references for timers on the Rewards tab
@@ -135,15 +143,44 @@ namespace KaplaoGames.UI
             }
 
             KaplaoEconomyService.EconomyUpdated += OnEconomyUpdated;
+            LanguagePreference.Changed += OnLanguageChanged;
         }
 
         void OnDisable()
         {
+            requestEpoch++;
+            isLoading = false;
+            isMarketLoading = false;
+            isBusyAction = false;
             if (shopButton != null) shopButton.onClick.RemoveListener(OpenPanel);
             if (closeButton != null) closeButton.onClick.RemoveListener(ClosePanel);
             if (refreshButton != null) refreshButton.onClick.RemoveListener(RefreshFromServer);
             if (guestSignInButton != null) guestSignInButton.onClick.RemoveListener(OnGuestSignInClicked);
             KaplaoEconomyService.EconomyUpdated -= OnEconomyUpdated;
+            LanguagePreference.Changed -= OnLanguageChanged;
+        }
+
+        void OnLanguageChanged()
+        {
+            if (this == null)
+                return;
+
+            if (!string.IsNullOrEmpty(activeStatusKey))
+                SetRawStatus(GameLocalization.Format(activeStatusKey, activeStatusArgs));
+
+            RefreshSellOverlayStaticLabels();
+            if (sellOverlayRoot != null && sellOverlayRoot.activeSelf && sellOverlayTargetItem != null)
+            {
+                UpdateSellOverlayTargetTexts(sellOverlayTargetItem, resetPriceInput: false);
+                UpdateSellOverlayFeePreview();
+            }
+
+            UpdateBalanceHeader();
+            if (panelRoot != null && panelRoot.activeSelf)
+            {
+                if (PlayerSession.IsLoggedIn)
+                    RebuildActiveTab();
+            }
         }
 
         void Update()
@@ -229,17 +266,20 @@ namespace KaplaoGames.UI
                 return;
             }
 
+            int epoch = requestEpoch;
             isLoading = true;
-            SetStatus("Загрузка данных магазина...");
+            SetStatusKey("Loading shop data...");
             KaplaoEconomyService.FetchOverview(
                 onSuccess: _ =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isLoading = false;
                     SetStatus(string.Empty);
                     RefreshAuthStateAndRender();
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isLoading = false;
                     SetStatus(err);
                     RefreshAuthStateAndRender();
@@ -250,23 +290,26 @@ namespace KaplaoGames.UI
 
         void RefreshMarketListings()
         {
-            if (isMarketLoading)
+            if (!PlayerSession.IsLoggedIn || isMarketLoading)
                 return;
 
+            int epoch = requestEpoch;
             isMarketLoading = true;
             if (activeTab == ShopTab.Market)
-                SetStatus("Загрузка маркетплейса...");
+                SetStatusKey("Loading marketplace...");
 
             KaplaoEconomyService.FetchMarketListings(
                 search: null,
-                itemType: marketTypeFilter,
+                itemType: "all",
                 rarity: "all",
                 sort: marketSort,
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isMarketLoading = false;
                     cachedMarketResponse = res;
-                    if (activeTab == ShopTab.Market || activeTab == ShopTab.Inventory)
+                    if (panelRoot != null && panelRoot.activeSelf &&
+                        (activeTab == ShopTab.Market || activeTab == ShopTab.Inventory))
                     {
                         if (!isLoading)
                             SetStatus(string.Empty);
@@ -275,8 +318,9 @@ namespace KaplaoGames.UI
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isMarketLoading = false;
-                    if (activeTab == ShopTab.Market)
+                    if (panelRoot != null && panelRoot.activeSelf && activeTab == ShopTab.Market)
                     {
                         SetStatus(err);
                         RebuildActiveTab();
@@ -300,9 +344,14 @@ namespace KaplaoGames.UI
             UpdateTabButtonStyles();
 
             if (signedIn)
-                RebuildActiveTab();
+            {
+                if (panelRoot != null && panelRoot.activeSelf)
+                    RebuildActiveTab();
+            }
             else
+            {
                 SetStatus(string.Empty);
+            }
         }
 
         void UpdateBalanceHeader()
@@ -330,7 +379,21 @@ namespace KaplaoGames.UI
                 forceReplaceSprite: true);
         }
 
+        void SetStatusKey(string key, params object[] args)
+        {
+            activeStatusKey = key;
+            activeStatusArgs = args;
+            SetRawStatus(string.IsNullOrEmpty(key) ? string.Empty : GameLocalization.Format(key, args));
+        }
+
         void SetStatus(string text)
+        {
+            activeStatusKey = null;
+            activeStatusArgs = null;
+            SetRawStatus(text);
+        }
+
+        void SetRawStatus(string text)
         {
             if (statusLabel != null)
                 statusLabel.text = text ?? string.Empty;
@@ -365,7 +428,9 @@ namespace KaplaoGames.UI
 
             if (overview == null)
             {
-                CreateInfoCard("Загрузка магазина...", "Подключаемся к серверу Kaplao для получения каталога и баланса.");
+                CreateInfoCard(
+                    GameLocalization.Get("Loading shop..."),
+                    GameLocalization.Get("Connecting to Kaplao server for catalog and balance."));
                 return;
             }
 
@@ -388,7 +453,8 @@ namespace KaplaoGames.UI
             if (scrollRect != null)
                 scrollRect.verticalNormalizedPosition = 1f;
 
-            KaplaoUiAnimator.AnimateListStagger(listContent, 0.025f, 0.18f);
+            if (panelRoot != null && panelRoot.activeInHierarchy)
+                KaplaoUiAnimator.AnimateListStagger(listContent, 0.025f, 0.18f);
         }
 
         void BuildShopCards(KaplaoEconomyOverview overview)
@@ -396,30 +462,37 @@ namespace KaplaoGames.UI
             KaplaoShopCatalogItem[] catalog = overview.catalog ?? Array.Empty<KaplaoShopCatalogItem>();
             if (catalog.Length == 0)
             {
-                CreateInfoCard("Магазин пуст", "Администратор пока не добавил товары в официальный магазин.");
+                CreateInfoCard(
+                    GameLocalization.Get("Shop is empty"),
+                    GameLocalization.Get("Admin has not added items to the official shop yet."));
                 return;
             }
 
             for (int i = 0; i < catalog.Length; i++)
             {
                 KaplaoShopCatalogItem item = catalog[i];
+                if (item == null) continue;
                 Color rarityCol = GetRarityColor(item.rarity);
                 long price = item.shopPrice ?? 0L;
                 bool canAfford = overview.balance >= price && !isBusyAction;
-                string typeText = item.itemType == "skin" ? "Скин раннера" : "Пресет ника";
-                string ownedBadge = item.ownedCount > 0 ? $" • В инвентаре (x{item.ownedCount})" : string.Empty;
+                string typeText = LocalizeType(item.itemType);
+                string ownedBadge = item.ownedCount > 0
+                    ? " • " + GameLocalization.Format("In inventory (x{0})", item.ownedCount)
+                    : string.Empty;
                 string subtitle = $"{typeText}{ownedBadge}";
                 if (!string.IsNullOrWhiteSpace(item.description))
                     subtitle += $" — {item.description}";
 
                 CreateActionCard(
-                    title: item.displayName,
+                    title: item.displayName ?? string.Empty,
                     subtitle: subtitle,
-                    badgeText: item.rarity.ToUpperInvariant(),
+                    badgeText: LocalizeRarity(item.rarity),
                     accentColor: rarityCol,
                     priceOrTagText: KaplaoEconomyService.FormatKc(price),
                     priceColor: new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                    buttonText: overview.balance >= price ? "Купить" : "Мало KC",
+                    buttonText: overview.balance >= price
+                        ? GameLocalization.Get("Buy")
+                        : GameLocalization.Get("Not enough KC"),
                     buttonVariant: overview.balance >= price ? KaplaoButtonVariant.Primary : KaplaoButtonVariant.Ghost,
                     interactable: canAfford,
                     onClick: () => OnBuyClicked(item));
@@ -431,7 +504,9 @@ namespace KaplaoGames.UI
             KaplaoInventoryItem[] items = overview.inventory ?? Array.Empty<KaplaoInventoryItem>();
             if (items.Length == 0)
             {
-                CreateInfoCard("Инвентарь пуст", "Купите скины или пресеты ников во вкладке «Магазин» или заберите награды!");
+                CreateInfoCard(
+                    GameLocalization.Get("Inventory is empty"),
+                    GameLocalization.Get("Buy skins or nickname presets in the Shop tab or claim rewards!"));
                 return;
             }
 
@@ -443,30 +518,34 @@ namespace KaplaoGames.UI
             for (int i = 0; i < items.Length; i++)
             {
                 KaplaoInventoryItem inv = items[i];
+                if (inv == null) continue;
                 Color rarityCol = GetRarityColor(inv.rarity);
-                string shortId = !string.IsNullOrEmpty(inv.id) && inv.id.Length >= 8 ? inv.id.Substring(0, 8) : inv.id;
+                string shortId = !string.IsNullOrEmpty(inv.id) && inv.id.Length >= 8 ? inv.id.Substring(0, 8) : (inv.id ?? string.Empty);
                 bool isListed = string.Equals(inv.status, "listed", StringComparison.OrdinalIgnoreCase);
                 bool isOwned = string.Equals(inv.status, "owned", StringComparison.OrdinalIgnoreCase);
+                string typeLabel = LocalizeType(inv.itemType);
 
                 if (isListed)
                 {
-                    string typeLabel = inv.itemType == "nickname_preset" ? "Пресет ника" : "Скин раннера";
+                    string listedBadge = GameLocalization.Get("LISTED ON MARKET");
                     string activeListingId = FindActiveListingIdForInventory(inv.id);
                     CreateActionCard(
-                        title: inv.displayName,
-                        subtitle: $"{typeLabel} • НА МАРКЕТЕ • #{shortId}",
-                        badgeText: "НА МАРКЕТЕ",
+                        title: inv.displayName ?? string.Empty,
+                        subtitle: $"{typeLabel} • {listedBadge} • #{shortId}",
+                        badgeText: listedBadge,
                         accentColor: orangeCol,
-                        priceOrTagText: "НА МАРКЕТЕ",
+                        priceOrTagText: listedBadge,
                         priceColor: orangeCol,
-                        buttonText: "Снять",
+                        buttonText: GameLocalization.Get("Delist"),
                         buttonVariant: KaplaoButtonVariant.Danger,
                         interactable: !isBusyAction,
                         onClick: () => OnCancelMarketListingClicked(activeListingId, inv.id, inv.displayName));
                     continue;
                 }
 
-                string statusText = string.IsNullOrWhiteSpace(inv.status) ? "OWNED" : inv.status.ToUpperInvariant();
+                string statusText = isOwned || string.IsNullOrWhiteSpace(inv.status)
+                    ? GameLocalization.Get("Inventory Status Owned")
+                    : inv.status.ToUpperInvariant();
                 bool showSell = isOwned && inv.isTradeable;
 
                 if (inv.itemType == "nickname_preset")
@@ -478,31 +557,32 @@ namespace KaplaoGames.UI
                     bool canEquip = isOwned && !isBusyAction;
 
                     CreateActionCard(
-                        title: inv.displayName,
-                        subtitle: $"Пресет ника • {statusText} • #{shortId}",
-                        badgeText: inv.rarity.ToUpperInvariant(),
+                        title: inv.displayName ?? string.Empty,
+                        subtitle: $"{typeLabel} • {statusText} • #{shortId}",
+                        badgeText: LocalizeRarity(inv.rarity),
                         accentColor: isEquipped ? cyanCol : rarityCol,
-                        priceOrTagText: isEquipped ? "Активен" : statusText,
+                        priceOrTagText: isEquipped ? GameLocalization.Get("Inventory Active") : statusText,
                         priceColor: isEquipped ? greenCol : mutedCol,
-                        buttonText: isEquipped ? "Снять" : "Надеть",
+                        buttonText: isEquipped ? GameLocalization.Get("Unequip") : GameLocalization.Get("Equip"),
                         buttonVariant: isEquipped ? KaplaoButtonVariant.Secondary : KaplaoButtonVariant.Success,
                         interactable: canEquip,
                         onClick: () => OnEquipPresetClicked(isEquipped ? "none" : inv.targetKey),
-                        secondaryButtonText: showSell ? "Продать" : null,
+                        secondaryButtonText: showSell ? GameLocalization.Get("Sell") : null,
                         secondaryButtonVariant: KaplaoButtonVariant.Primary,
                         secondaryInteractable: showSell && !isBusyAction,
                         onSecondaryClick: showSell ? () => OpenSellOverlay(inv) : (Action)null);
                 }
                 else
                 {
+                    string skinAvail = GameLocalization.Get("Available in Settings -> Skins");
                     CreateActionCard(
-                        title: inv.displayName,
-                        subtitle: $"Скин раннера • {statusText} • Доступен в Settings → Skins",
-                        badgeText: inv.rarity.ToUpperInvariant(),
+                        title: inv.displayName ?? string.Empty,
+                        subtitle: $"{typeLabel} • {statusText} • {skinAvail}",
+                        badgeText: LocalizeRarity(inv.rarity),
                         accentColor: rarityCol,
                         priceOrTagText: statusText,
                         priceColor: cyanCol,
-                        buttonText: "В Settings",
+                        buttonText: GameLocalization.Get("Open Settings"),
                         buttonVariant: KaplaoButtonVariant.Ghost,
                         interactable: true,
                         onClick: () =>
@@ -510,7 +590,7 @@ namespace KaplaoGames.UI
                             ClosePanelImmediate();
                             mainMenu?.ShowSettingsPanel();
                         },
-                        secondaryButtonText: showSell ? "Продать" : null,
+                        secondaryButtonText: showSell ? GameLocalization.Get("Sell") : null,
                         secondaryButtonVariant: KaplaoButtonVariant.Primary,
                         secondaryInteractable: showSell && !isBusyAction,
                         onSecondaryClick: showSell ? () => OpenSellOverlay(inv) : (Action)null);
@@ -524,7 +604,9 @@ namespace KaplaoGames.UI
 
             if (isMarketLoading && cachedMarketResponse == null)
             {
-                CreateInfoCard("Загрузка маркетплейса...", "Получаем актуальные лоты игроков и рыночные цены.");
+                CreateInfoCard(
+                    GameLocalization.Get("Loading marketplace..."),
+                    GameLocalization.Get("Fetching active player listings and market prices."));
                 return;
             }
 
@@ -557,7 +639,9 @@ namespace KaplaoGames.UI
 
             if (filtered.Count == 0)
             {
-                CreateInfoCard("Лотов пока нет", "Вы можете выставить свой предмет во вкладке «Инвентарь»!");
+                CreateInfoCard(
+                    GameLocalization.Get("No listings yet"),
+                    GameLocalization.Get("You can list your item for sale in the Inventory tab!"));
                 return;
             }
 
@@ -566,31 +650,35 @@ namespace KaplaoGames.UI
             {
                 KaplaoMarketListing listing = filtered[i];
                 Color rarityCol = GetRarityColor(listing.rarity);
-                bool isMine = !string.IsNullOrWhiteSpace(overview.email) &&
-                              string.Equals(listing.sellerEmail, overview.email, StringComparison.OrdinalIgnoreCase);
+                bool isMine = listing.isMine;
 
-                string typeText = listing.itemType == "skin" ? "Скин" : "Пресет ника";
-                string sellerNick = string.IsNullOrWhiteSpace(listing.sellerNickname) ? "Игрок" : listing.sellerNickname;
+                string typeText = LocalizeType(listing.itemType, shortLabel: true);
+                string sellerNick = string.IsNullOrWhiteSpace(listing.sellerNickname)
+                    ? GameLocalization.Get("Player Fallback")
+                    : listing.sellerNickname;
                 string statsPart = string.Empty;
-                if (statsMap != null && statsMap.TryGetValue(listing.itemId, out KaplaoMarketPriceStats st) && st != null)
+                if (statsMap != null && !string.IsNullOrEmpty(listing.itemId) &&
+                    statsMap.TryGetValue(listing.itemId, out KaplaoMarketPriceStats st) && st != null)
                 {
                     if (st.avgSoldPrice.HasValue)
-                        statsPart = $" • Средняя: {KaplaoEconomyService.FormatKc(st.avgSoldPrice.Value)}";
+                        statsPart = " • " + GameLocalization.Format("Market Avg {0}", KaplaoEconomyService.FormatKc(st.avgSoldPrice.Value));
                     else if (st.floorPrice.HasValue)
-                        statsPart = $" • Мин: {KaplaoEconomyService.FormatKc(st.floorPrice.Value)}";
+                        statsPart = " • " + GameLocalization.Format("Market Floor {0}", KaplaoEconomyService.FormatKc(st.floorPrice.Value));
                 }
 
-                string subtitle = $"{typeText} • Продавец: {sellerNick}{(isMine ? " (Вы)" : string.Empty)}{statsPart}";
+                string sellerLabel = GameLocalization.Format("Market Seller", sellerNick);
+                string youSuffix = isMine ? GameLocalization.Get("Market Seller You") : string.Empty;
+                string subtitle = $"{typeText} • {sellerLabel}{youSuffix}{statsPart}";
                 if (isMine)
                 {
                     CreateActionCard(
-                        title: listing.displayName,
+                        title: listing.displayName ?? string.Empty,
                         subtitle: subtitle,
-                        badgeText: listing.rarity.ToUpperInvariant(),
+                        badgeText: LocalizeRarity(listing.rarity),
                         accentColor: new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f),
                         priceOrTagText: KaplaoEconomyService.FormatKc(listing.price),
                         priceColor: new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                        buttonText: "Снять",
+                        buttonText: GameLocalization.Get("Delist"),
                         buttonVariant: KaplaoButtonVariant.Danger,
                         interactable: !isBusyAction,
                         onClick: () => OnCancelMarketListingClicked(listing.id, listing.inventoryItemId, listing.displayName));
@@ -602,10 +690,10 @@ namespace KaplaoGames.UI
                                  Time.unscaledTime <= pendingBuyExpireAt;
 
                 string btnText = !canAfford
-                    ? "Мало KC"
+                    ? GameLocalization.Get("Not enough KC")
                     : isPending
-                        ? $"Точно? ({listing.price} KC)"
-                        : "Купить";
+                        ? GameLocalization.Format("Confirm Buy ({0} KC)", listing.price)
+                        : GameLocalization.Get("Buy");
                 KaplaoButtonVariant btnVariant = !canAfford
                     ? KaplaoButtonVariant.Ghost
                     : isPending
@@ -614,9 +702,9 @@ namespace KaplaoGames.UI
 
                 CardHandles handles = default;
                 handles = CreateActionCard(
-                    title: listing.displayName,
+                    title: listing.displayName ?? string.Empty,
                     subtitle: subtitle,
-                    badgeText: listing.rarity.ToUpperInvariant(),
+                    badgeText: LocalizeRarity(listing.rarity),
                     accentColor: rarityCol,
                     priceOrTagText: KaplaoEconomyService.FormatKc(listing.price),
                     priceColor: new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
@@ -659,26 +747,28 @@ namespace KaplaoGames.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
 
-            CreateFilterButton(bar.transform, "Все", string.Equals(marketTypeFilter, "all", StringComparison.Ordinal), 76f, () =>
+            CreateFilterButton(bar.transform, GameLocalization.Get("Filter All"), string.Equals(marketTypeFilter, "all", StringComparison.Ordinal), 76f, () =>
             {
                 marketTypeFilter = "all";
                 ClearPendingBuyConfirm();
                 RebuildActiveTab();
             });
-            CreateFilterButton(bar.transform, "Скины", string.Equals(marketTypeFilter, "skin", StringComparison.Ordinal), 92f, () =>
+            CreateFilterButton(bar.transform, GameLocalization.Get("Filter Skins"), string.Equals(marketTypeFilter, "skin", StringComparison.Ordinal), 92f, () =>
             {
                 marketTypeFilter = "skin";
                 ClearPendingBuyConfirm();
                 RebuildActiveTab();
             });
-            CreateFilterButton(bar.transform, "Ники", string.Equals(marketTypeFilter, "nickname_preset", StringComparison.Ordinal), 82f, () =>
+            CreateFilterButton(bar.transform, GameLocalization.Get("Filter Nicknames"), string.Equals(marketTypeFilter, "nickname_preset", StringComparison.Ordinal), 92f, () =>
             {
                 marketTypeFilter = "nickname_preset";
                 ClearPendingBuyConfirm();
                 RebuildActiveTab();
             });
 
-            string sortLabel = string.Equals(marketSort, "newest", StringComparison.Ordinal) ? "Сорт: Новые" : "Сорт: Дешевле";
+            string sortLabel = string.Equals(marketSort, "newest", StringComparison.Ordinal)
+                ? GameLocalization.Get("Sort: Newest")
+                : GameLocalization.Get("Sort: Cheapest");
             CreateFilterButton(bar.transform, sortLabel, true, 152f, () =>
             {
                 marketSort = string.Equals(marketSort, "price_asc", StringComparison.Ordinal) ? "newest" : "price_asc";
@@ -691,7 +781,7 @@ namespace KaplaoGames.UI
             spacer.transform.SetParent(bar.transform, false);
             spacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
-            CreateFilterButton(bar.transform, isMarketLoading ? "..." : "Обновить", false, 110f, () =>
+            CreateFilterButton(bar.transform, isMarketLoading ? "..." : GameLocalization.Get("Refresh"), false, 110f, () =>
             {
                 ClearPendingBuyConfirm();
                 RefreshMarketListings();
@@ -728,17 +818,19 @@ namespace KaplaoGames.UI
 
             bool dailyReady = dailyCanClaim || (dailyNextClaimUtc.HasValue && dailyNextClaimUtc.Value <= DateTime.UtcNow);
             string dailySub = dailyReady
-                ? $"Стрик: День {daily.streak}/7 • Доступна награда +{KaplaoEconomyService.FormatKc(daily.nextRewardAmount)}"
-                : $"Стрик: День {daily.streak}/7 • Следующая награда скоро";
+                ? GameLocalization.Format("Daily Streak Ready", daily.streak, KaplaoEconomyService.FormatKc(daily.nextRewardAmount))
+                : GameLocalization.Format("Daily Streak Waiting", daily.streak);
 
             var dailyCard = CreateActionCard(
-                title: "Ежедневный бонус (Daily Bonus)",
+                title: GameLocalization.Get("Daily Bonus Title"),
                 subtitle: dailySub,
-                badgeText: $"ДЕНЬ {Math.Min(7, daily.streak + (dailyReady ? 1 : 0))}/7",
+                badgeText: GameLocalization.Format("Daily Day Badge", Math.Min(7, daily.streak + (dailyReady ? 1 : 0))),
                 accentColor: new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 1f),
                 priceOrTagText: $"+{KaplaoEconomyService.FormatKc(daily.nextRewardAmount)}",
                 priceColor: new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                buttonText: dailyReady ? $"Забрать +{daily.nextRewardAmount} KC" : "Таймер...",
+                buttonText: dailyReady
+                    ? GameLocalization.Format("Claim Amount {0}", daily.nextRewardAmount)
+                    : GameLocalization.Get("Timer Placeholder"),
                 buttonVariant: dailyReady ? KaplaoButtonVariant.Success : KaplaoButtonVariant.Ghost,
                 interactable: dailyReady && !isBusyAction,
                 onClick: OnClaimDailyClicked);
@@ -748,9 +840,9 @@ namespace KaplaoGames.UI
             dailyClaimButtonText = dailyCard.actionButtonText;
 
             KaplaoSocialQuestsSet quests = overview.socialQuests ?? new KaplaoSocialQuestsSet();
-            AddSocialCard("discord", "Discord — Сообщество Kaplao", quests.discord, new Color(0x58 / 255f, 0x65 / 255f, 0xF2 / 255f, 1f));
-            AddSocialCard("telegram", "Telegram — Новости и обновления", quests.telegram, new Color(0x26 / 255f, 0xA5 / 255f, 0xE4 / 255f, 1f));
-            AddSocialCard("youtube", "YouTube — Канал Kaplao", quests.youtube, new Color(0xEF / 255f, 0x44 / 255f, 0x44 / 255f, 1f));
+            AddSocialCard("discord", GameLocalization.Get("Discord Quest Title"), quests.discord, new Color(0x58 / 255f, 0x65 / 255f, 0xF2 / 255f, 1f));
+            AddSocialCard("telegram", GameLocalization.Get("Telegram Quest Title"), quests.telegram, new Color(0x26 / 255f, 0xA5 / 255f, 0xE4 / 255f, 1f));
+            AddSocialCard("youtube", GameLocalization.Get("YouTube Quest Title"), quests.youtube, new Color(0xEF / 255f, 0x44 / 255f, 0x44 / 255f, 1f));
 
             TickRewardsTimers();
         }
@@ -760,16 +852,17 @@ namespace KaplaoGames.UI
             if (quest == null || string.IsNullOrWhiteSpace(quest.url))
                 return;
 
+            string claimedText = GameLocalization.Get("Claimed");
             var card = CreateActionCard(
                 title: title,
-                subtitle: "Перейдите по ссылке и заберите одноразовую награду.",
+                subtitle: GameLocalization.Get("Social Quest Subtitle"),
                 badgeText: platformKey.ToUpperInvariant(),
                 accentColor: quest.claimed ? new Color(0x10 / 255f, 0xB9 / 255f, 0x81 / 255f, 1f) : accent,
-                priceOrTagText: quest.claimed ? "Получено ✓" : $"+{KaplaoEconomyService.FormatKc(quest.reward)}",
+                priceOrTagText: quest.claimed ? claimedText : $"+{KaplaoEconomyService.FormatKc(quest.reward)}",
                 priceColor: quest.claimed
                     ? new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f)
                     : new Color(0xFB / 255f, 0xBF / 255f, 0x24 / 255f, 1f),
-                buttonText: quest.claimed ? "Получено ✓" : "Перейти",
+                buttonText: quest.claimed ? claimedText : GameLocalization.Get("Open Link"),
                 buttonVariant: quest.claimed ? KaplaoButtonVariant.Ghost : KaplaoButtonVariant.Primary,
                 interactable: !quest.claimed && !isBusyAction,
                 onClick: () => OnSocialButtonClicked(platformKey, quest));
@@ -784,9 +877,11 @@ namespace KaplaoGames.UI
                 bool ready = dailyCanClaim || (dailyNextClaimUtc.HasValue && dailyNextClaimUtc.Value <= DateTime.UtcNow);
                 if (ready)
                 {
-                    dailyCountdownSubtitle.text =
-                        $"Стрик: День {dailyStreak}/7 • Готово к получению: +{KaplaoEconomyService.FormatKc(dailyNextRewardAmount)}";
-                    dailyClaimButtonText.text = $"Забрать +{dailyNextRewardAmount} KC";
+                    dailyCountdownSubtitle.text = GameLocalization.Format(
+                        "Daily Streak Ready",
+                        dailyStreak,
+                        KaplaoEconomyService.FormatKc(dailyNextRewardAmount));
+                    dailyClaimButtonText.text = GameLocalization.Format("Claim Amount {0}", dailyNextRewardAmount);
                     dailyClaimButton.interactable = !isBusyAction;
                 }
                 else if (dailyNextClaimUtc.HasValue)
@@ -794,14 +889,14 @@ namespace KaplaoGames.UI
                     TimeSpan rem = dailyNextClaimUtc.Value - DateTime.UtcNow;
                     if (rem < TimeSpan.Zero) rem = TimeSpan.Zero;
                     string clock = $"{(int)rem.TotalHours:00}:{rem.Minutes:00}:{rem.Seconds:00}";
-                    dailyCountdownSubtitle.text = $"Стрик: День {dailyStreak}/7 • Следующая через {clock}";
+                    dailyCountdownSubtitle.text = GameLocalization.Format("Daily Streak Timer", dailyStreak, clock);
                     dailyClaimButtonText.text = clock;
                     dailyClaimButton.interactable = false;
                 }
                 else
                 {
-                    dailyCountdownSubtitle.text = $"Стрик: День {dailyStreak}/7 • Ожидание следующей награды";
-                    dailyClaimButtonText.text = "Таймер...";
+                    dailyCountdownSubtitle.text = GameLocalization.Format("Daily Streak Waiting", dailyStreak);
+                    dailyClaimButtonText.text = GameLocalization.Get("Timer Placeholder");
                     dailyClaimButton.interactable = false;
                 }
             }
@@ -821,12 +916,12 @@ namespace KaplaoGames.UI
                     if (left > 0f)
                     {
                         int sec = Mathf.CeilToInt(left);
-                        lbl.text = $"Проверка {sec}с...";
+                        lbl.text = GameLocalization.Format("Checking Seconds", sec);
                         btn.interactable = false;
                     }
                     else
                     {
-                        lbl.text = $"Забрать +{quest.reward} KC";
+                        lbl.text = GameLocalization.Format("Claim Amount {0}", quest.reward);
                         btn.interactable = !isBusyAction;
                     }
                 }
@@ -836,77 +931,97 @@ namespace KaplaoGames.UI
         void OnBuyClicked(KaplaoShopCatalogItem item)
         {
             if (isBusyAction || item == null) return;
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus($"Покупка {item.displayName}...");
+            string itemName = item.displayName ?? item.targetKey ?? string.Empty;
+            SetStatusKey("Buying Item Status", itemName);
             RebuildActiveTab();
 
             KaplaoEconomyService.BuyItem(
                 item.id,
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(string.Empty);
-                    RebuildActiveTab();
-                    KaplaoUiToast.ShowSuccess($"Куплено: {item.displayName}! ({KaplaoEconomyService.FormatKc(res.newBalance)})");
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
+                    long nextBal = res != null ? res.newBalance : KaplaoEconomyService.CachedBalance;
+                    KaplaoUiToast.ShowSuccess(GameLocalization.Format("Bought Item Toast", itemName, KaplaoEconomyService.FormatKc(nextBal)));
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(err);
                     KaplaoUiToast.ShowError(err);
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 });
         }
 
         void OnEquipPresetClicked(string presetName)
         {
             if (isBusyAction) return;
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus("Применение пресета ника...");
+            SetStatusKey("Applying Preset Status");
             RebuildActiveTab();
 
             KaplaoEconomyService.EquipPreset(
                 presetName,
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(string.Empty);
+                    string appliedPreset = res != null ? res.nicknamePreset : presetName;
                     KaplaoUiToast.ShowSuccess(
-                        res.nicknamePreset == "none"
-                            ? "Пресет ника снят"
-                            : $"Пресет «{res.nicknamePreset}» надет!");
-                    RebuildActiveTab();
+                        string.IsNullOrWhiteSpace(appliedPreset) || appliedPreset == "none"
+                            ? GameLocalization.Get("Preset Unequipped Toast")
+                            : GameLocalization.Format("Preset Equipped Toast", appliedPreset));
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(err);
                     KaplaoUiToast.ShowError(err);
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 });
         }
 
         void OnClaimDailyClicked()
         {
             if (isBusyAction) return;
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus("Получение ежедневной награды...");
+            SetStatusKey("Claiming Daily Status");
             RebuildActiveTab();
 
             KaplaoEconomyService.ClaimDaily(
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(string.Empty);
-                    RebuildActiveTab();
-                    KaplaoUiToast.ShowSuccess($"Получено +{KaplaoEconomyService.FormatKc(res.rewardAmount)} (День {res.streak}/7)!");
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
+                    long reward = res != null ? res.rewardAmount : dailyNextRewardAmount;
+                    int streak = res != null ? res.streak : dailyStreak;
+                    KaplaoUiToast.ShowSuccess(GameLocalization.Format("Claimed Daily Toast", KaplaoEconomyService.FormatKc(reward), streak));
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(err);
                     KaplaoUiToast.ShowError(err);
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 });
         }
 
@@ -926,25 +1041,31 @@ namespace KaplaoGames.UI
             if (Time.unscaledTime < readyAt)
                 return;
 
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus($"Проверка награды {platformKey}...");
+            SetStatusKey("Checking Reward Status", platformKey);
             RebuildActiveTab();
 
             KaplaoEconomyService.ClaimSocial(
                 platformKey,
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(string.Empty);
-                    RebuildActiveTab();
-                    KaplaoUiToast.ShowSuccess($"+{KaplaoEconomyService.FormatKc(res.rewardAmount)} за {platformKey}!");
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
+                    long reward = res != null ? res.rewardAmount : quest.reward;
+                    KaplaoUiToast.ShowSuccess(GameLocalization.Format("Claimed Social Toast", KaplaoEconomyService.FormatKc(reward), platformKey));
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(err);
                     KaplaoUiToast.ShowError(err);
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 });
         }
 
@@ -1143,7 +1264,7 @@ namespace KaplaoGames.UI
         {
             if (pendingBuyButton != null && pendingBuyButtonText != null)
             {
-                pendingBuyButtonText.text = "Купить";
+                pendingBuyButtonText.text = GameLocalization.Get("Buy");
                 KaplaoUiStyler.StyleButton(pendingBuyButton, KaplaoButtonVariant.Primary, forceReplaceSprite: true);
             }
             pendingBuyListingId = null;
@@ -1168,34 +1289,40 @@ namespace KaplaoGames.UI
                 pendingBuyButton = btn;
                 pendingBuyButtonText = lbl;
                 if (lbl != null)
-                    lbl.text = $"Точно? ({listing.price} KC)";
+                    lbl.text = GameLocalization.Format("Confirm Buy ({0} KC)", listing.price);
                 if (btn != null)
                     KaplaoUiStyler.StyleButton(btn, KaplaoButtonVariant.Success, forceReplaceSprite: true);
                 return;
             }
 
             ClearPendingBuyConfirm();
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus($"Покупка {listing.displayName}...");
+            string listingName = listing.displayName ?? string.Empty;
+            SetStatusKey("Buying Item Status", listingName);
             RebuildActiveTab();
 
             KaplaoEconomyService.BuyMarketListing(
                 listing.id,
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(string.Empty);
-                    long nextBal = res.buyerNewBalance ?? res.newBalance ?? KaplaoEconomyService.CachedBalance;
-                    KaplaoUiToast.ShowSuccess($"Куплено на маркете: {listing.displayName}! ({KaplaoEconomyService.FormatKc(nextBal)})");
+                    long nextBal = res?.buyerNewBalance ?? res?.newBalance ?? KaplaoEconomyService.CachedBalance;
+                    KaplaoUiToast.ShowSuccess(GameLocalization.Format("Bought Market Toast", listingName, KaplaoEconomyService.FormatKc(nextBal)));
                     RefreshMarketListings();
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(err);
                     KaplaoUiToast.ShowError(err);
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 });
         }
 
@@ -1204,24 +1331,30 @@ namespace KaplaoGames.UI
             if (isBusyAction)
                 return;
 
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus($"Снятие лота {displayName}...");
+            string safeName = displayName ?? string.Empty;
+            SetStatusKey("Delisting Status", safeName);
             RebuildActiveTab();
 
             Action<KaplaoMarketActionResult> onSuccess = _ =>
             {
+                if (this == null || epoch != requestEpoch) return;
                 isBusyAction = false;
                 SetStatus(string.Empty);
-                KaplaoUiToast.ShowSuccess($"Лот «{displayName}» снят с маркетплейса.");
+                KaplaoUiToast.ShowSuccess(GameLocalization.Format("Delisted Toast", safeName));
                 RefreshMarketListings();
-                RebuildActiveTab();
+                if (panelRoot != null && panelRoot.activeSelf)
+                    RebuildActiveTab();
             };
             Action<string> onError = err =>
             {
+                if (this == null || epoch != requestEpoch) return;
                 isBusyAction = false;
                 SetStatus(err);
                 KaplaoUiToast.ShowError(err);
-                RebuildActiveTab();
+                if (panelRoot != null && panelRoot.activeSelf)
+                    RebuildActiveTab();
             };
 
             if (!string.IsNullOrWhiteSpace(listingId))
@@ -1236,24 +1369,36 @@ namespace KaplaoGames.UI
                 return;
 
             EnsureSellOverlay();
+            RefreshSellOverlayStaticLabels();
             sellOverlayTargetItem = item;
+            UpdateSellOverlayTargetTexts(item, resetPriceInput: true);
+            UpdateSellOverlayFeePreview();
+            sellOverlayRoot.SetActive(true);
+            sellOverlayRoot.transform.SetAsLastSibling();
+        }
+
+        void UpdateSellOverlayTargetTexts(KaplaoInventoryItem item, bool resetPriceInput)
+        {
+            if (item == null)
+                return;
 
             KaplaoEconomyOverview overview = KaplaoEconomyService.CachedOverview;
             KaplaoMarketSettings mktSettings = cachedMarketResponse?.marketSettings ?? overview?.marketSettings ?? new KaplaoMarketSettings();
             int minPrice = Math.Max(1, mktSettings.minPrice);
 
             if (sellOverlayItemLabel != null)
-                sellOverlayItemLabel.text = $"{item.displayName} ({item.rarity.ToUpperInvariant()})";
+                sellOverlayItemLabel.text = $"{item.displayName} ({LocalizeRarity(item.rarity)})";
 
             long suggestedPrice = Math.Max(minPrice, 100);
-            string statsLine = $"Мин. цена: {KaplaoEconomyService.FormatKc(minPrice)} • Комиссия: {mktSettings.feePercent}%";
+            string statsLine = GameLocalization.Format("Sell Stats Min Fee", KaplaoEconomyService.FormatKc(minPrice), mktSettings.feePercent);
             if (cachedMarketResponse?.priceStatsByItemId != null &&
+                !string.IsNullOrEmpty(item.itemId) &&
                 cachedMarketResponse.priceStatsByItemId.TryGetValue(item.itemId, out KaplaoMarketPriceStats stats) &&
                 stats != null)
             {
-                string floorStr = stats.floorPrice.HasValue ? KaplaoEconomyService.FormatKc(stats.floorPrice.Value) : "—";
-                string avgStr = stats.avgSoldPrice.HasValue ? KaplaoEconomyService.FormatKc(stats.avgSoldPrice.Value) : "—";
-                statsLine = $"Рынок — Мин: {floorStr} • Средняя: {avgStr}";
+                string floorStr = stats.floorPrice.HasValue ? KaplaoEconomyService.FormatKc(stats.floorPrice.Value) : "-";
+                string avgStr = stats.avgSoldPrice.HasValue ? KaplaoEconomyService.FormatKc(stats.avgSoldPrice.Value) : "-";
+                statsLine = GameLocalization.Format("Sell Stats Market", floorStr, avgStr);
                 if (stats.floorPrice.HasValue)
                     suggestedPrice = Math.Max(minPrice, stats.floorPrice.Value);
                 else if (stats.avgSoldPrice.HasValue)
@@ -1263,12 +1408,20 @@ namespace KaplaoGames.UI
             if (sellOverlayStatsLabel != null)
                 sellOverlayStatsLabel.text = statsLine;
 
-            if (sellOverlayPriceInput != null)
+            if (resetPriceInput && sellOverlayPriceInput != null)
                 sellOverlayPriceInput.text = suggestedPrice.ToString();
+        }
 
-            UpdateSellOverlayFeePreview();
-            sellOverlayRoot.SetActive(true);
-            sellOverlayRoot.transform.SetAsLastSibling();
+        void RefreshSellOverlayStaticLabels()
+        {
+            if (sellOverlayTitleLabel != null)
+                sellOverlayTitleLabel.text = GameLocalization.Get("Sell Modal Title");
+            if (sellOverlayPlaceholderLabel != null)
+                sellOverlayPlaceholderLabel.text = GameLocalization.Get("Sell Price Placeholder");
+            if (sellOverlayCancelLabel != null)
+                sellOverlayCancelLabel.text = GameLocalization.Get("Action Cancel");
+            if (sellOverlayConfirmLabel != null)
+                sellOverlayConfirmLabel.text = GameLocalization.Get("Sell Confirm Button");
         }
 
         void HideSellOverlay()
@@ -1304,10 +1457,10 @@ namespace KaplaoGames.UI
             mRt.sizeDelta = new Vector2(460f, 300f);
             KaplaoUiStyler.StylePanel(modal, withShadow: true, withHeaderGlow: true, forceReplaceSprite: true);
 
-            TextMeshProUGUI titleTmp = CreateChildText(modal.transform, "Title", "Выставить на маркетплейс", 20f, FontStyles.Bold,
+            sellOverlayTitleLabel = CreateChildText(modal.transform, "Title", GameLocalization.Get("Sell Modal Title"), 20f, FontStyles.Bold,
                 new Color(0xF8 / 255f, 0xFA / 255f, 0xFC / 255f, 1f),
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -48f), new Vector2(-20f, -14f));
-            titleTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            sellOverlayTitleLabel.alignment = TextAlignmentOptions.MidlineLeft;
 
             sellOverlayItemLabel = CreateChildText(modal.transform, "ItemLabel", string.Empty, 16f, FontStyles.Bold,
                 new Color(0x38 / 255f, 0xBD / 255f, 0xF8 / 255f, 1f),
@@ -1337,24 +1490,24 @@ namespace KaplaoGames.UI
             taRt.offsetMin = new Vector2(12f, 4f);
             taRt.offsetMax = new Vector2(-12f, -4f);
 
-            TextMeshProUGUI placeholderTmp = CreateChildText(textArea.transform, "Placeholder", "Цена в KapCoins...", 15f, FontStyles.Italic,
+            sellOverlayPlaceholderLabel = CreateChildText(textArea.transform, "Placeholder", GameLocalization.Get("Sell Price Placeholder"), 15f, FontStyles.Italic,
                 new Color(0x64 / 255f, 0x74 / 255f, 0x8B / 255f, 1f),
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            placeholderTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            sellOverlayPlaceholderLabel.alignment = TextAlignmentOptions.MidlineLeft;
 
             TextMeshProUGUI inputTextTmp = CreateChildText(textArea.transform, "Text", string.Empty, 16f, FontStyles.Bold,
                 Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             inputTextTmp.alignment = TextAlignmentOptions.MidlineLeft;
             if (uiFont != null)
             {
-                placeholderTmp.font = uiFont;
+                sellOverlayPlaceholderLabel.font = uiFont;
                 inputTextTmp.font = uiFont;
             }
 
             sellOverlayPriceInput = inputObj.GetComponent<TMP_InputField>();
             sellOverlayPriceInput.textViewport = taRt;
             sellOverlayPriceInput.textComponent = inputTextTmp;
-            sellOverlayPriceInput.placeholder = placeholderTmp;
+            sellOverlayPriceInput.placeholder = sellOverlayPlaceholderLabel;
             sellOverlayPriceInput.contentType = TMP_InputField.ContentType.IntegerNumber;
             sellOverlayPriceInput.characterLimit = 8;
             KaplaoUiStyler.StyleInputField(sellOverlayPriceInput, forceReplaceSprite: true);
@@ -1373,9 +1526,9 @@ namespace KaplaoGames.UI
             cRt.anchorMax = new Vector2(0.48f, 0f);
             cRt.offsetMin = new Vector2(20f, 18f);
             cRt.offsetMax = new Vector2(-6f, 60f);
-            TextMeshProUGUI cLbl = CreateChildText(cancelObj.transform, "Text", "Отмена", 14.5f, FontStyles.Bold,
+            sellOverlayCancelLabel = CreateChildText(cancelObj.transform, "Text", GameLocalization.Get("Action Cancel"), 14.5f, FontStyles.Bold,
                 Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            cLbl.alignment = TextAlignmentOptions.Center;
+            sellOverlayCancelLabel.alignment = TextAlignmentOptions.Center;
             Button cancelBtn = cancelObj.GetComponent<Button>();
             KaplaoUiStyler.StyleButton(cancelBtn, KaplaoButtonVariant.Secondary, forceReplaceSprite: true);
             cancelBtn.onClick.AddListener(HideSellOverlay);
@@ -1387,9 +1540,9 @@ namespace KaplaoGames.UI
             oRt.anchorMax = new Vector2(1f, 0f);
             oRt.offsetMin = new Vector2(6f, 18f);
             oRt.offsetMax = new Vector2(-20f, 60f);
-            TextMeshProUGUI oLbl = CreateChildText(okObj.transform, "Text", "Выставить", 14.5f, FontStyles.Bold,
+            sellOverlayConfirmLabel = CreateChildText(okObj.transform, "Text", GameLocalization.Get("Sell Confirm Button"), 14.5f, FontStyles.Bold,
                 Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            oLbl.alignment = TextAlignmentOptions.Center;
+            sellOverlayConfirmLabel.alignment = TextAlignmentOptions.Center;
             sellOverlayConfirmButton = okObj.GetComponent<Button>();
             KaplaoUiStyler.StyleButton(sellOverlayConfirmButton, KaplaoButtonVariant.Success, forceReplaceSprite: true);
             sellOverlayConfirmButton.onClick.AddListener(OnConfirmSellOverlayClicked);
@@ -1410,7 +1563,7 @@ namespace KaplaoGames.UI
             if (!long.TryParse(sellOverlayPriceInput.text?.Trim(), out long price) || price < minPrice || price > 10000000L)
             {
                 sellOverlayFeeLabel.color = new Color(0xF5 / 255f, 0x9E / 255f, 0x0B / 255f, 1f);
-                sellOverlayFeeLabel.text = $"Укажите цену от {minPrice} до 10 000 000 KC";
+                sellOverlayFeeLabel.text = GameLocalization.Format("Sell Price Range", minPrice);
                 if (sellOverlayConfirmButton != null)
                     sellOverlayConfirmButton.interactable = false;
                 return;
@@ -1419,7 +1572,7 @@ namespace KaplaoGames.UI
             long feeAmount = (price * feePercent) / 100L;
             long payout = price - feeAmount;
             sellOverlayFeeLabel.color = new Color(0x34 / 255f, 0xD3 / 255f, 0x99 / 255f, 1f);
-            sellOverlayFeeLabel.text = $"Комиссия {feePercent}% (-{feeAmount} KC) → Вы получите: {KaplaoEconomyService.FormatKc(payout)}";
+            sellOverlayFeeLabel.text = GameLocalization.Format("Sell Fee Preview", feePercent, feeAmount, KaplaoEconomyService.FormatKc(payout));
             if (sellOverlayConfirmButton != null)
                 sellOverlayConfirmButton.interactable = !isBusyAction;
         }
@@ -1435,13 +1588,15 @@ namespace KaplaoGames.UI
 
             if (!long.TryParse(sellOverlayPriceInput.text?.Trim(), out long price) || price < minPrice || price > 10000000L)
             {
-                KaplaoUiToast.ShowWarning($"Укажите цену от {minPrice} KC.");
+                KaplaoUiToast.ShowWarning(GameLocalization.Format("Sell Min Warning", minPrice));
                 return;
             }
 
             KaplaoInventoryItem target = sellOverlayTargetItem;
+            string targetName = target.displayName ?? target.targetKey ?? string.Empty;
+            int epoch = requestEpoch;
             isBusyAction = true;
-            SetStatus($"Выставление {target.displayName}...");
+            SetStatusKey("Listing Status", targetName);
             HideSellOverlay();
             RebuildActiveTab();
 
@@ -1450,21 +1605,26 @@ namespace KaplaoGames.UI
                 price,
                 onSuccess: res =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(string.Empty);
+                    bool unequipped = res != null && res.unequippedPreset;
                     KaplaoUiToast.ShowSuccess(
-                        res.unequippedPreset
-                            ? $"Лот «{target.displayName}» выставлен ({KaplaoEconomyService.FormatKc(price)}). Активный пресет снят."
-                            : $"Лот «{target.displayName}» выставлен за {KaplaoEconomyService.FormatKc(price)}!");
+                        unequipped
+                            ? GameLocalization.Format("Listed Unequipped Toast", targetName, KaplaoEconomyService.FormatKc(price))
+                            : GameLocalization.Format("Listed Toast", targetName, KaplaoEconomyService.FormatKc(price)));
                     RefreshMarketListings();
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 },
                 onError: err =>
                 {
+                    if (this == null || epoch != requestEpoch) return;
                     isBusyAction = false;
                     SetStatus(err);
                     KaplaoUiToast.ShowError(err);
-                    RebuildActiveTab();
+                    if (panelRoot != null && panelRoot.activeSelf)
+                        RebuildActiveTab();
                 });
         }
 
@@ -1508,6 +1668,32 @@ namespace KaplaoGames.UI
             tmp.color = color;
             tmp.raycastTarget = false;
             return tmp;
+        }
+
+        static string LocalizeType(string itemType, bool shortLabel = false)
+        {
+            bool isSkin = string.Equals(itemType, "skin", StringComparison.OrdinalIgnoreCase);
+            if (shortLabel)
+                return GameLocalization.Get(isSkin ? "Skin Short" : "Preset Short");
+
+            return GameLocalization.Get(isSkin ? "Runner Skin" : "Nickname Preset");
+        }
+
+        static string LocalizeRarity(string rarity)
+        {
+            switch ((rarity ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "rare":
+                    return GameLocalization.Get("Rarity Rare");
+                case "epic":
+                    return GameLocalization.Get("Rarity Epic");
+                case "legendary":
+                    return GameLocalization.Get("Rarity Legendary");
+                case "mythic":
+                    return GameLocalization.Get("Rarity Mythic");
+                default:
+                    return GameLocalization.Get("Rarity Common");
+            }
         }
 
         static Color GetRarityColor(string rarity)
@@ -1580,7 +1766,11 @@ namespace KaplaoGames.UI
                     cloned.name = "TabMarketButton";
                     TextMeshProUGUI clonedLbl = cloned.GetComponentInChildren<TextMeshProUGUI>(true);
                     if (clonedLbl != null)
-                        clonedLbl.text = "Маркетплейс";
+                    {
+                        clonedLbl.text = GameLocalization.Get("Marketplace");
+                        LocalizedText loc = clonedLbl.GetComponent<LocalizedText>() ?? clonedLbl.gameObject.AddComponent<LocalizedText>();
+                        loc.SetKey("Marketplace");
+                    }
                     tabMarketButton = cloned.GetComponent<Button>();
                 }
             }

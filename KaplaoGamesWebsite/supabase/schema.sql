@@ -135,7 +135,7 @@ alter table if exists kaplao_player_skins disable row level security;
 
 -- One-time migration helper (safe to re-run):
 insert into kaplao_player_roles (email, permission, nickname_preset)
-select email, 'admin', 'own'
+select email, 'admin', 'none'
 from kaplao_admins
 on conflict (email) do update
   set permission = excluded.permission,
@@ -851,7 +851,7 @@ alter table if exists kaplao_economy_settings
 
 create table if not exists kaplao_market_listings (
   id uuid primary key default gen_random_uuid(),
-  inventory_item_id uuid not null references kaplao_inventory_items(id) on delete restrict,
+  inventory_item_id uuid references kaplao_inventory_items(id) on delete set null,
   item_id text not null references kaplao_item_catalog(id) on delete restrict,
   seller_email text not null,
   seller_nickname text not null default '',
@@ -867,9 +867,39 @@ create table if not exists kaplao_market_listings (
   cancelled_at timestamptz
 );
 
+alter table if exists kaplao_market_listings
+  alter column inventory_item_id drop not null;
+
+do $$
+declare
+  v_con_name text;
+begin
+  if to_regclass('public.kaplao_market_listings') is not null then
+    for v_con_name in
+      select c.conname
+      from pg_constraint c
+      join pg_attribute a
+        on a.attrelid = c.conrelid
+       and a.attnum = any(c.conkey)
+      where c.conrelid = 'public.kaplao_market_listings'::regclass
+        and c.contype = 'f'
+        and a.attname = 'inventory_item_id'
+    loop
+      execute format('alter table public.kaplao_market_listings drop constraint if exists %I', v_con_name);
+    end loop;
+
+    alter table public.kaplao_market_listings
+      add constraint kaplao_market_listings_inventory_item_id_fkey
+      foreign key (inventory_item_id)
+      references public.kaplao_inventory_items(id)
+      on delete set null;
+  end if;
+end $$;
+
+drop index if exists kaplao_market_active_inv_uidx;
 create unique index if not exists kaplao_market_active_inv_uidx
   on kaplao_market_listings (inventory_item_id)
-  where status = 'active';
+  where status = 'active' and inventory_item_id is not null;
 
 create index if not exists kaplao_market_status_created_idx
   on kaplao_market_listings (status, created_at desc);
@@ -912,29 +942,10 @@ as $$
 declare
   v_email text := lower(trim(coalesce(p_email, '')));
   v_key text := lower(trim(coalesce(p_target_key, '')));
-  v_is_admin boolean := false;
   v_has_remaining boolean := false;
   v_rows integer := 0;
 begin
   if v_email = '' or v_key = '' or v_key = 'none' then
-    return false;
-  end if;
-
-  v_is_admin := (
-    v_email = 'asmoloff55@gmail.com'
-    or exists (select 1 from kaplao_admins a where lower(a.email) = v_email)
-    or exists (
-      select 1
-      from kaplao_player_roles r
-      where lower(r.email) = v_email
-        and (
-          lower(coalesce(r.permission, '')) = 'admin'
-          or coalesce(r.rights, '[]'::jsonb) ? 'game_host'
-        )
-    )
-  );
-
-  if v_is_admin then
     return false;
   end if;
 
@@ -1429,12 +1440,17 @@ begin
     return;
   end if;
 
+  if v_coins_a > 10000000 or v_coins_b > 10000000 then
+    return query select false, 0::bigint, 0::bigint, null::uuid, 'Coin offer cannot exceed 10,000,000 KC.'::text;
+    return;
+  end if;
+
   if cardinality(v_items_a) > 8 or cardinality(v_items_b) > 8 then
     return query select false, 0::bigint, 0::bigint, null::uuid, 'Maximum 8 items per side allowed.'::text;
     return;
   end if;
 
-  if (cardinality(v_items_a) + cardinality(v_items_b) + v_coins_a + v_coins_b) <= 0 then
+  if cardinality(v_items_a) = 0 and cardinality(v_items_b) = 0 and v_coins_a = 0 and v_coins_b = 0 then
     return query select false, 0::bigint, 0::bigint, null::uuid, 'At least one item or KapCoin must be offered.'::text;
     return;
   end if;
@@ -1646,6 +1662,160 @@ grant execute on function kaplao_create_market_listing(text, text, uuid, bigint)
 grant execute on function kaplao_cancel_market_listing(text, uuid, boolean) to service_role;
 grant execute on function kaplao_buy_market_listing(text, text, uuid) to service_role;
 grant execute on function kaplao_execute_trade(text, text, uuid[], bigint, text, text, uuid[], bigint) to service_role;
+
+-- Unify legacy cosmetics ownership into kaplao_inventory_items (safe to re-run)
+do $$
+begin
+  if to_regclass('public.kaplao_nickname_presets') is not null then
+    insert into kaplao_item_catalog (
+      id,
+      item_type,
+      target_key,
+      display_name,
+      description,
+      rarity,
+      shop_price,
+      is_available_in_shop,
+      is_tradeable,
+      sort_order
+    )
+    select distinct
+      'preset:' || p_key as id,
+      'nickname_preset' as item_type,
+      p_key as target_key,
+      initcap(replace(p_key, '_', ' ')) as display_name,
+      '' as description,
+      'epic' as rarity,
+      null::bigint as shop_price,
+      false as is_available_in_shop,
+      true as is_tradeable,
+      100 as sort_order
+    from (
+      select lower(trim(np.name)) as p_key
+      from kaplao_nickname_presets np
+      where lower(trim(coalesce(np.name, ''))) not in ('', 'none', 'own')
+
+      union
+
+      select distinct lower(trim(pr.nickname_preset)) as p_key
+      from kaplao_player_roles pr
+      join kaplao_nickname_presets np
+        on lower(trim(np.name)) = lower(trim(pr.nickname_preset))
+      where lower(trim(coalesce(pr.nickname_preset, ''))) not in ('', 'none', 'own')
+    ) presets
+    on conflict (id) do nothing;
+  end if;
+end $$;
+
+do $$
+declare
+  v_rec record;
+  v_email text;
+  v_item_id text;
+begin
+  if to_regclass('public.kaplao_player_skins') is not null then
+    for v_rec in
+      select distinct on (lower(trim(s.email)), lower(trim(s.skin_id)))
+        lower(trim(s.email)) as norm_email,
+        lower(trim(s.skin_id)) as norm_skin_id,
+        coalesce(s.granted_at, now()) as granted_at
+      from kaplao_player_skins s
+      where trim(coalesce(s.email, '')) <> ''
+        and trim(coalesce(s.skin_id, '')) <> ''
+      order by lower(trim(s.email)), lower(trim(s.skin_id)), s.granted_at asc nulls last
+    loop
+      v_email := v_rec.norm_email;
+      v_item_id := 'skin:' || v_rec.norm_skin_id;
+
+      if exists (select 1 from kaplao_item_catalog c where c.id = v_item_id)
+         and not exists (
+           select 1
+           from kaplao_inventory_items i
+           where lower(i.owner_email) = v_email
+             and i.item_id = v_item_id
+         ) then
+        insert into kaplao_inventory_items (
+          owner_email,
+          item_id,
+          status,
+          is_tradeable,
+          acquired_via,
+          acquired_at
+        )
+        values (
+          v_email,
+          v_item_id,
+          'owned',
+          true,
+          'admin',
+          v_rec.granted_at
+        );
+      end if;
+    end loop;
+
+    delete from kaplao_player_skins;
+  end if;
+end $$;
+
+do $$
+declare
+  v_rec record;
+  v_email text;
+  v_preset text;
+  v_item_id text;
+begin
+  if to_regclass('public.kaplao_player_roles') is not null then
+    update kaplao_player_roles
+    set nickname_preset = 'none',
+        updated_at = now()
+    where lower(trim(coalesce(nickname_preset, ''))) in ('', 'own');
+
+    for v_rec in
+      select
+        email,
+        lower(trim(email)) as norm_email,
+        lower(trim(coalesce(nickname_preset, 'none'))) as norm_preset,
+        coalesce(updated_at, now()) as updated_at
+      from kaplao_player_roles
+      where lower(trim(coalesce(nickname_preset, 'none'))) not in ('', 'none', 'own')
+    loop
+      v_email := v_rec.norm_email;
+      v_preset := v_rec.norm_preset;
+      v_item_id := 'preset:' || v_preset;
+
+      if exists (select 1 from kaplao_item_catalog c where c.id = v_item_id) then
+        if v_email <> '' and not exists (
+          select 1
+          from kaplao_inventory_items i
+          where lower(i.owner_email) = v_email
+            and i.item_id = v_item_id
+        ) then
+          insert into kaplao_inventory_items (
+            owner_email,
+            item_id,
+            status,
+            is_tradeable,
+            acquired_via,
+            acquired_at
+          )
+          values (
+            v_email,
+            v_item_id,
+            'owned',
+            true,
+            'admin',
+            v_rec.updated_at
+          );
+        end if;
+      else
+        update kaplao_player_roles
+        set nickname_preset = 'none',
+            updated_at = now()
+        where email = v_rec.email;
+      end if;
+    end loop;
+  end if;
+end $$;
 
 
 

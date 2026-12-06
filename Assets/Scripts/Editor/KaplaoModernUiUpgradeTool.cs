@@ -332,7 +332,7 @@ namespace KaplaoGames.Editor
                     Button mktBtn = CreateEditorButton(
                         existingTabsRow,
                         "TabMarketButton",
-                        "Маркетплейс",
+                        "Marketplace",
                         Vector2.zero,
                         new Vector2(180f, 40f),
                         new Vector2(0.5f, 0.5f));
@@ -343,6 +343,7 @@ namespace KaplaoGames.Editor
                     if (refTmp != null && refTmp.font != null && mktTmp != null)
                         mktTmp.font = refTmp.font;
                 }
+                MainMenuSceneUiBinder.EnsureShopLocalizedLabels(canvas.transform, canvas.gameObject.scene);
                 return;
             }
 
@@ -402,10 +403,10 @@ namespace KaplaoGames.Editor
             thlg.childForceExpandWidth = true;
             thlg.childForceExpandHeight = true;
 
-            CreateEditorButton(tabsRow.transform, "TabShopButton", "Магазин", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
-            CreateEditorButton(tabsRow.transform, "TabInventoryButton", "Инвентарь", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
-            CreateEditorButton(tabsRow.transform, "TabRewardsButton", "Награды", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
-            CreateEditorButton(tabsRow.transform, "TabMarketButton", "Маркетплейс", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabShopButton", "Shop", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabInventoryButton", "Inventory", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabRewardsButton", "Rewards", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(tabsRow.transform, "TabMarketButton", "Marketplace", Vector2.zero, new Vector2(180f, 40f), new Vector2(0.5f, 0.5f));
 
             // ShopScrollView
             GameObject svObj = new GameObject("ShopScrollView", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
@@ -470,7 +471,7 @@ namespace KaplaoGames.Editor
             TextMeshProUGUI guestMsg = CreateEditorTmp(
                 guestPanel.transform,
                 "GuestMessage",
-                "Войдите в аккаунт Kaplao в настройках, чтобы использовать KapCoins и Магазин",
+                "Sign in to your Kaplao account in Settings to use KapCoins and the Shop",
                 17f,
                 FontStyles.Normal,
                 new Vector2(0f, 0.42f),
@@ -480,7 +481,7 @@ namespace KaplaoGames.Editor
                 TextAlignmentOptions.Center);
             guestMsg.textWrappingMode = TextWrappingModes.Normal;
 
-            CreateEditorButton(guestPanel.transform, "SignInButton", "Войти", new Vector2(0f, -45f), new Vector2(200f, 44f), new Vector2(0.5f, 0.5f));
+            CreateEditorButton(guestPanel.transform, "SignInButton", "Sign in", new Vector2(0f, -45f), new Vector2(200f, 44f), new Vector2(0.5f, 0.5f));
             guestPanel.SetActive(false);
 
             // StatusLabel
@@ -498,6 +499,7 @@ namespace KaplaoGames.Editor
             st.color = new Color(0x94 / 255f, 0xA3 / 255f, 0xB8 / 255f, 1f);
 
             panel.SetActive(false);
+            MainMenuSceneUiBinder.EnsureShopLocalizedLabels(canvas.transform, canvas.gameObject.scene);
         }
 
         static TextMeshProUGUI CreateEditorTmp(
@@ -1557,7 +1559,7 @@ namespace KaplaoGames.Editor
                         Button mktBtn = CreateEditorButton(
                             tabsRow,
                             "TabMarketButton",
-                            "Маркетплейс",
+                            "Marketplace",
                             Vector2.zero,
                             new Vector2(180f, 40f),
                             new Vector2(0.5f, 0.5f));

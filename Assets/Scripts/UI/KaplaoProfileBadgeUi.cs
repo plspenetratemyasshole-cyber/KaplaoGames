@@ -287,6 +287,7 @@ namespace KaplaoGames.UI
             PlayerSession.NicknamePresetChanged += Refresh;
             KaplaoNicknamePresetCatalog.Changed += Refresh;
             KaplaoEconomyService.EconomyUpdated += Refresh;
+            LanguagePreference.Changed += Refresh;
             Refresh();
         }
 
@@ -295,6 +296,7 @@ namespace KaplaoGames.UI
             PlayerSession.NicknamePresetChanged -= Refresh;
             KaplaoNicknamePresetCatalog.Changed -= Refresh;
             KaplaoEconomyService.EconomyUpdated -= Refresh;
+            LanguagePreference.Changed -= Refresh;
         }
 
         void Update()
@@ -311,11 +313,12 @@ namespace KaplaoGames.UI
 
         public void Refresh()
         {
-            string nick = PlayerSession.Nickname;
-            if (string.IsNullOrWhiteSpace(nick))
-                nick = "Guest";
+            string rawNick = PlayerSession.Nickname ?? string.Empty;
+            string nick = string.IsNullOrWhiteSpace(rawNick)
+                ? GameLocalization.Get("Guest")
+                : rawNick;
 
-            lastNickname = nick;
+            lastNickname = rawNick;
             bool signedIn = IsSignedIn();
             lastSignedIn = signedIn;
             long balance = KaplaoEconomyService.CachedBalance;
@@ -344,7 +347,9 @@ namespace KaplaoGames.UI
 
             if (statusLabel != null)
             {
-                statusLabel.text = signedIn ? "Signed in" : "Guest • Sign in";
+                statusLabel.text = signedIn
+                    ? GameLocalization.Get("Signed in")
+                    : GameLocalization.Get("Guest • Sign in");
                 statusLabel.color = signedIn
                     ? new Color(0.20f, 0.83f, 0.60f, 1f)
                     : new Color(0.58f, 0.64f, 0.72f, 1f);

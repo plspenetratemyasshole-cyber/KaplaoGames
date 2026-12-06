@@ -160,18 +160,6 @@ async function resolvePlayerEconomyExtras(email: string): Promise<{
   const presetSet = new Set<string>();
   let kapCoins = 0;
 
-  const legacyRes = await sb.from("kaplao_player_skins").select("skin_id").eq("email", key);
-  if (legacyRes.error) {
-    if (!isMissingRelation(legacyRes.error)) {
-      console.error("[verify-player] kaplao_player_skins", legacyRes.error);
-    }
-  } else {
-    for (const row of legacyRes.data ?? []) {
-      const id = String((row as { skin_id?: string }).skin_id || "").trim().toLowerCase();
-      if (id) skinSet.add(id);
-    }
-  }
-
   const invRes = await sb
     .from("kaplao_inventory_items")
     .select("item_id")
@@ -203,8 +191,12 @@ async function resolvePlayerEconomyExtras(email: string): Promise<{
           const itemType = String((cat as { item_type?: string }).item_type || "");
           const targetKey = String((cat as { target_key?: string }).target_key || "").trim().toLowerCase();
           if (!targetKey) continue;
-          if (itemType === "skin") skinSet.add(targetKey);
-          else if (itemType === "nickname_preset") presetSet.add(targetKey);
+          if (itemType === "skin") {
+            skinSet.add(targetKey);
+          } else if (itemType === "nickname_preset") {
+            const normPreset = normalizePreset(targetKey);
+            if (normPreset !== "none") presetSet.add(normPreset);
+          }
         }
       }
     }
@@ -340,6 +332,10 @@ Deno.serve(async (req) => {
       resolvePlayerRole(session.email),
       resolvePlayerEconomyExtras(session.email),
     ]);
+    const effectiveNicknamePreset =
+      role.nicknamePreset !== "none" && extras.ownedNicknamePresets.includes(role.nicknamePreset)
+        ? role.nicknamePreset
+        : "none";
     return json({
       valid: true,
       email: session.email,
@@ -348,7 +344,7 @@ Deno.serve(async (req) => {
       permission: role.permission,
       rights: role.rights,
       canDeleteLevels: role.canDeleteLevels,
-      nicknamePreset: role.nicknamePreset,
+      nicknamePreset: effectiveNicknamePreset,
       ownedSkinIds: extras.ownedSkinIds,
       kapCoins: extras.kapCoins,
       ownedNicknamePresets: extras.ownedNicknamePresets,

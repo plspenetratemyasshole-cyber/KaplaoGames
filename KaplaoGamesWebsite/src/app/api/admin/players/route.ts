@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import {
   ALL_PLAYER_RIGHTS,
-  authSessionFromRequest,
   isSuperAdminEmail,
   requireWebConsoleSession,
   SUPER_ADMIN_EMAIL,
@@ -9,14 +8,18 @@ import {
 import {
   DEFAULT_NICKNAME_PRESET,
   DEFAULT_PLAYER_RIGHTS,
-  normalizeNicknamePresetName,
+  isBuiltinNicknamePreset,
   normalizePlayerRights,
   PLAYER_RIGHT_OPTIONS,
 } from "@/lib/player-roles";
-import { deletePlayerAccount, listAllNicknamePresetNames, listPlayersWithRoles, upsertPlayerRole } from "@/lib/store";
-import { deletePlayerSkins, listPlayerSkinsByEmail, setPlayerSkinIds } from "@/lib/player-skins-store";
+import {
+  deletePlayerAccount,
+  getPlayerRole,
+  listAllNicknamePresetNames,
+  listPlayersWithRoles,
+  upsertPlayerRole,
+} from "@/lib/store";
 import { deletePlayerEconomyData } from "@/lib/economy";
-import { normalizeAdminSkinIds } from "@/lib/runner-skins";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +30,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
-    const [players, presetNames, skinsByEmail] = await Promise.all([
-      listPlayersWithRoles(),
-      listAllNicknamePresetNames(),
-      listPlayerSkinsByEmail(),
-    ]);
+    const players = await listPlayersWithRoles();
 
     return NextResponse.json({
       ok: true,
@@ -43,14 +42,10 @@ export async function GET(request: Request) {
         createdAt: player.createdAt,
         permission: player.permission,
         rights: player.rights,
-        nicknamePreset: player.nicknamePreset,
-        grantedSkinIds: skinsByEmail.get(player.email.toLowerCase()) ?? [],
       })),
       rightOptions: PLAYER_RIGHT_OPTIONS,
-      presetNames,
       defaults: {
         rights: DEFAULT_PLAYER_RIGHTS,
-        nicknamePreset: DEFAULT_NICKNAME_PRESET,
       },
     });
   } catch (error) {
@@ -78,22 +73,19 @@ export async function PUT(request: Request) {
       rights = [...ALL_PLAYER_RIGHTS];
     }
 
-    const nicknamePreset = normalizeNicknamePresetName(
-      String(body.nicknamePreset || DEFAULT_NICKNAME_PRESET)
-    );
-
-    const saved = await upsertPlayerRole(email, rights, nicknamePreset, session.email);
-
-    let grantedSkinIds: string[] | undefined;
-    if (Array.isArray(body.grantedSkinIds)) {
-      grantedSkinIds = await setPlayerSkinIds(
-        email,
-        normalizeAdminSkinIds(body.grantedSkinIds),
-        session.email
-      );
+    // Preserve the player's currently equipped nicknamePreset slot unchanged.
+    const existingRole = await getPlayerRole(email);
+    let preservedPreset = existingRole?.nicknamePreset ?? DEFAULT_NICKNAME_PRESET;
+    if (!isBuiltinNicknamePreset(preservedPreset)) {
+      const allPresets = await listAllNicknamePresetNames();
+      if (!allPresets.includes(preservedPreset)) {
+        preservedPreset = DEFAULT_NICKNAME_PRESET;
+      }
     }
 
-    return NextResponse.json({ ok: true, role: saved, grantedSkinIds });
+    const saved = await upsertPlayerRole(email, rights, preservedPreset, session.email);
+
+    return NextResponse.json({ ok: true, role: saved });
   } catch (error) {
     console.error(error);
     const message = error instanceof Error ? error.message : "Failed to save player role.";
@@ -127,7 +119,6 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "Account not found." }, { status: 404 });
     }
 
-    await deletePlayerSkins(email);
     await deletePlayerEconomyData(email);
 
     return NextResponse.json({ ok: true, deletedEmail: email });
